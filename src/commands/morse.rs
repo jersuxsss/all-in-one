@@ -1,0 +1,260 @@
+use crate::commands::{Category, CommandSpec};
+use crate::ctx::Ctx;
+use crate::model::{Button, Card, CommandOptionDef};
+use crate::ui::{MessagePayload, TEAL, error_card};
+use crate::util::truncate;
+use anyhow::Result;
+use std::future::Future;
+use std::pin::Pin;
+
+pub fn spec() -> CommandSpec {
+    CommandSpec {
+        name: "morse",
+        about: "Encode text to Morse code or decode Morse back to text",
+        usage: "/morse text:<text> [action:<encode|decode>]",
+        example: "/morse text:SOS action:encode",
+        category: Category::Text,
+        options: vec![
+            CommandOptionDef::text("text", "Text or Morse code (use / between words)", true),
+            CommandOptionDef::text(
+                "action",
+                "encode or decode (auto-detected if omitted)",
+                false,
+            )
+            .with_choices(&["encode", "decode"]),
+        ],
+        handler,
+    }
+}
+
+fn char_to_morse(c: char) -> Option<&'static str> {
+    Some(match c.to_ascii_uppercase() {
+        'A' => ".-",
+        'B' => "-...",
+        'C' => "-.-.",
+        'D' => "-..",
+        'E' => ".",
+        'F' => "..-.",
+        'G' => "--.",
+        'H' => "....",
+        'I' => "..",
+        'J' => ".---",
+        'K' => "-.-",
+        'L' => ".-..",
+        'M' => "--",
+        'N' => "-.",
+        'O' => "---",
+        'P' => ".--.",
+        'Q' => "--.-",
+        'R' => ".-.",
+        'S' => "...",
+        'T' => "-",
+        'U' => "..-",
+        'V' => "...-",
+        'W' => ".--",
+        'X' => "-..-",
+        'Y' => "-.--",
+        'Z' => "--..",
+        '0' => "-----",
+        '1' => ".----",
+        '2' => "..---",
+        '3' => "...--",
+        '4' => "....-",
+        '5' => ".....",
+        '6' => "-....",
+        '7' => "--...",
+        '8' => "---..",
+        '9' => "----.",
+        '.' => ".-.-.-",
+        ',' => "--..--",
+        '?' => "..--..",
+        '!' => "-.-.--",
+        '/' => "-..-.",
+        '(' => "-.--.",
+        ')' => "-.--.-",
+        '&' => ".-...",
+        ':' => "---...",
+        ';' => "-.-.-.",
+        '=' => "-...-",
+        '+' => ".-.-.",
+        '-' => "-....-",
+        '_' => "..--.-",
+        '"' => ".-..-.",
+        '$' => "...-..-",
+        '@' => ".--.-.",
+        _ => return None,
+    })
+}
+
+fn morse_to_char(code: &str) -> Option<char> {
+    let table = [
+        (".-", 'A'),
+        ("-...", 'B'),
+        ("-.-.", 'C'),
+        ("-..", 'D'),
+        (".", 'E'),
+        ("..-.", 'F'),
+        ("--.", 'G'),
+        ("....", 'H'),
+        ("..", 'I'),
+        (".---", 'J'),
+        ("-.-", 'K'),
+        (".-..", 'L'),
+        ("--", 'M'),
+        ("-.", 'N'),
+        ("---", 'O'),
+        (".--.", 'P'),
+        ("--.-", 'Q'),
+        (".-.", 'R'),
+        ("...", 'S'),
+        ("-", 'T'),
+        ("..-", 'U'),
+        ("...-", 'V'),
+        (".--", 'W'),
+        ("-..-", 'X'),
+        ("-.--", 'Y'),
+        ("--..", 'Z'),
+        ("-----", '0'),
+        (".----", '1'),
+        ("..---", '2'),
+        ("...--", '3'),
+        ("....-", '4'),
+        (".....", '5'),
+        ("-....", '6'),
+        ("--...", '7'),
+        ("---..", '8'),
+        ("----.", '9'),
+        (".-.-.-", '.'),
+        ("--..--", ','),
+        ("..--..", '?'),
+        ("-.-.--", '!'),
+        ("-..-.", '/'),
+        ("-.--.", '('),
+        ("-.--.-", ')'),
+        (".-...", '&'),
+        ("---...", ':'),
+        ("-.-.-.", ';'),
+        ("-...-", '='),
+        (".-.-.", '+'),
+        ("-....-", '-'),
+        ("..--.-", '_'),
+        (".-..-.", '"'),
+        ("...-..-", '$'),
+        (".--.-.", '@'),
+    ];
+    table.iter().find(|(m, _)| *m == code).map(|(_, c)| *c)
+}
+
+fn encode(text: &str) -> String {
+    text.split_whitespace()
+        .map(|word| {
+            word.chars()
+                .filter_map(char_to_morse)
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
+
+fn decode(text: &str) -> String {
+    text.split('/')
+        .map(|word| {
+            word.split_whitespace()
+                .map(|code| morse_to_char(code).unwrap_or('?'))
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim()
+        .to_string()
+}
+
+fn looks_morse(text: &str) -> bool {
+    !text.trim().is_empty()
+        && text
+            .chars()
+            .all(|c| matches!(c, '.' | '-' | '/' | ' ' | '\n' | '\t'))
+}
+
+pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
+    Box::pin(async move {
+        let text = ctx.arg_str("text").unwrap_or_default();
+        if text.is_empty() {
+            ctx.reply(MessagePayload::new().card(error_card(
+                "What should I convert?",
+                "Try /morse text:SOS action:encode",
+            )))
+            .await?;
+            return Ok(());
+        }
+        let action = ctx
+            .arg_str("action")
+            .map(|a| a.to_lowercase())
+            .unwrap_or_else(|| {
+                if looks_morse(&text) {
+                    "decode".to_string()
+                } else {
+                    "encode".to_string()
+                }
+            });
+        let result: Result<String, String> = match action.as_str() {
+            "encode" => Ok(encode(&text)),
+            "decode" => {
+                if looks_morse(&text) {
+                    Ok(decode(&text))
+                } else {
+                    Err(
+                        "Morse code can only contain dots, dashes, spaces and / between words."
+                            .to_string(),
+                    )
+                }
+            }
+            _ => Err("Action must be encode or decode.".to_string()),
+        };
+        match result {
+            Ok(output) => {
+                let card = Card::new("📡 Morse Code")
+                    .text(format!("{} → {}", action, truncate(&output, 200)))
+                    .color(TEAL)
+                    .field("Action", &action)
+                    .field("Input", truncate(&text, 300))
+                    .field("Output", truncate(&output, 800))
+                    .footer("All In One · morse code");
+                ctx.reply(
+                    MessagePayload::new()
+                        .card(card)
+                        .buttons(vec![Button::action("help:page:5", "ℹ️ Help")]),
+                )
+                .await?;
+            }
+            Err(msg) => {
+                ctx.reply(MessagePayload::new().card(error_card("📡 Morse Code", msg)))
+                    .await?;
+            }
+        }
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode, encode, looks_morse};
+
+    #[test]
+    fn round_trips_morse() {
+        assert_eq!(encode("SOS"), "... --- ...");
+        assert_eq!(
+            encode("HELLO WORLD"),
+            ".... . .-.. .-.. --- / .-- --- .-. .-.. -.."
+        );
+        assert_eq!(decode("... --- ..."), "SOS");
+        assert_eq!(
+            decode(".... . .-.. .-.. --- / .-- --- .-. .-.. -.."),
+            "HELLO WORLD"
+        );
+        assert!(looks_morse("... --- ..."));
+        assert!(!looks_morse("SOS"));
+    }
+}

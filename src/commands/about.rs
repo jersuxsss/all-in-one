@@ -1,0 +1,42 @@
+use crate::commands::{Category, CommandSpec, all};
+use crate::ctx::Ctx;
+use crate::model::{Button, Card};
+use crate::ui::{BRAND, MessagePayload};
+use crate::util::format_duration;
+use anyhow::Result;
+use std::future::Future;
+use std::pin::Pin;
+
+pub fn spec() -> CommandSpec {
+    CommandSpec {
+        name: "about",
+        about: "Everything about All In One: version, uptime and invite link",
+        usage: "/about",
+        example: "/about",
+        category: Category::Core,
+        options: vec![],
+        handler,
+    }
+}
+
+pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
+    Box::pin(async move {
+        let uptime = ctx.bot.started_at.elapsed().as_secs() as i64;
+        let servers = ctx.bot.servers.read().await.len();
+        let card = Card::new("✨ About All In One")
+            .text("All In One is your all-in-one companion for Matador: server insights, profiles, calculators, converters, games, live polls, reminders, notes, images and live lookups — everything you need in one polished bot.")
+            .color(BRAND)
+            .field("Version", env!("CARGO_PKG_VERSION"))
+            .field("Commands", all().len().to_string())
+            .field("Uptime", format_duration(uptime))
+            .field("Servers", servers.to_string())
+            .field("Invite", ctx.bot.invite_url())
+            .footer("All In One · made for Matador");
+        ctx.reply(MessagePayload::new().card(card).buttons(vec![
+            Button::action("help:page:0", "📚 Help"),
+            Button::link("➕ Invite All In One", ctx.bot.invite_url()),
+        ]))
+        .await?;
+        Ok(())
+    })
+}

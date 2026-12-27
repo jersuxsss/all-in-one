@@ -1,0 +1,8 @@
+.git
+.github
+.env
+.scratch
+data
+target
+*.log
+.capy-managed.json

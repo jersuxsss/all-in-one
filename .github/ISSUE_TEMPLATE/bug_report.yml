@@ -1,0 +1,74 @@
+name: Bug report
+description: Report something that is not working as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please fill in as much detail as you can, and remove any tokens, secrets or private data before submitting.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: When I run /trivia and click an answer, ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: The next question should appear with my score updated.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run /trivia topic:space
+        2. Click the first answer
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command involved
+      placeholder: /trivia
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The release tag or commit hash you are running.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where does it happen?
+      options:
+        - Hosted All In One bot
+        - Self-hosted (Linux)
+        - Self-hosted (Windows)
+        - Self-hosted (Docker)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste relevant log lines or attach screenshots. Remove tokens, secrets and personal data first.
+      render: shell
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed any tokens, secrets or private data from this report.
+          required: true

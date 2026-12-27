@@ -1,0 +1,41 @@
+use crate::commands::{Category, CommandSpec, all};
+use crate::ctx::Ctx;
+use crate::model::{Button, Card};
+use crate::ui::{BRAND, MessagePayload};
+use anyhow::Result;
+use std::future::Future;
+use std::pin::Pin;
+
+pub fn spec() -> CommandSpec {
+    CommandSpec {
+        name: "invite",
+        about: "Get the invite link to add All In One to a server",
+        usage: "/invite",
+        example: "/invite",
+        category: Category::Core,
+        options: vec![],
+        handler,
+    }
+}
+
+pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
+    Box::pin(async move {
+        let url = ctx.bot.invite_url();
+        let card = Card::new("➕ Invite All In One")
+            .text(format!(
+                "Add All In One to your server and unlock {} commands — insights, tools, games, polls, reminders and more.",
+                all().len()
+            ))
+            .color(BRAND)
+            .field("Invite link", &url)
+            .field("Scopes", "bot, commands")
+            .field("Permissions", "3665020")
+            .footer("All In One · invite");
+        ctx.reply(MessagePayload::new().card(card).buttons(vec![
+            Button::link("➕ Open invite link", url),
+            Button::action("help:page:0", "ℹ️ Help"),
+        ]))
+        .await?;
+        Ok(())
+    })
+}

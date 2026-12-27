@@ -1,0 +1,17 @@
+# Build output
+/target/
+
+# Local secrets and runtime configuration
+/.env
+
+# Runtime data (SQLite database, logs, feedback, debug events)
+/data/
+*.log
+
+# Local scratch files and tooling
+/.scratch/
+.capy-managed.json
+
+# OS and editor noise
+.DS_Store
+Thumbs.db

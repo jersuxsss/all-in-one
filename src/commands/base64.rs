@@ -1,0 +1,121 @@
+use crate::commands::{Category, CommandSpec};
+use crate::ctx::Ctx;
+use crate::model::{Button, Card, CommandOptionDef};
+use crate::ui::{MessagePayload, TEAL, error_card};
+use crate::util::truncate;
+use anyhow::Result;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use std::future::Future;
+use std::pin::Pin;
+
+pub fn spec() -> CommandSpec {
+    CommandSpec {
+        name: "base64",
+        about: "Encode text to Base64 or decode Base64 back to text",
+        usage: "/base64 text:<text> [action:<encode|decode>]",
+        example: "/base64 text:Hello Matador action:encode",
+        category: Category::Tools,
+        options: vec![
+            CommandOptionDef::text("text", "The text to encode or decode", true),
+            CommandOptionDef::text(
+                "action",
+                "encode or decode (auto-detected if omitted)",
+                false,
+            )
+            .with_choices(&["encode", "decode"]),
+        ],
+        handler,
+    }
+}
+
+fn looks_base64(text: &str) -> bool {
+    let cleaned: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    if cleaned.len() < 4 || !cleaned.len().is_multiple_of(4) {
+        return false;
+    }
+    if !cleaned
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=')
+    {
+        return false;
+    }
+    STANDARD
+        .decode(cleaned.as_bytes())
+        .map(|bytes| std::str::from_utf8(&bytes).is_ok())
+        .unwrap_or(false)
+}
+
+pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
+    Box::pin(async move {
+        let text = ctx.arg_str("text").unwrap_or_default();
+        if text.is_empty() {
+            ctx.reply(MessagePayload::new().card(error_card(
+                "What should I convert?",
+                "Try /base64 text:Hello Matador action:encode",
+            )))
+            .await?;
+            return Ok(());
+        }
+        let action = ctx
+            .arg_str("action")
+            .map(|a| a.to_lowercase())
+            .unwrap_or_else(|| {
+                if looks_base64(&text) {
+                    "decode".to_string()
+                } else {
+                    "encode".to_string()
+                }
+            });
+        let result: Result<String, String> = match action.as_str() {
+            "encode" => {
+                if text.chars().count() > 2000 {
+                    Err("Keep the text under 2000 characters.".to_string())
+                } else {
+                    Ok(STANDARD.encode(text.as_bytes()))
+                }
+            }
+            "decode" => STANDARD
+                .decode(text.as_bytes())
+                .map(|bytes| String::from_utf8_lossy(&bytes).to_string())
+                .map_err(|_| "That doesn't look like valid Base64.".to_string()),
+            _ => Err("Action must be encode or decode.".to_string()),
+        };
+        match result {
+            Ok(output) => {
+                let card = Card::new("🔤 Base64")
+                    .text(format!("{} → {}", action, truncate(&output, 200)))
+                    .color(TEAL)
+                    .field("Action", &action)
+                    .field("Input", truncate(&text, 300))
+                    .field("Output", truncate(&output, 800))
+                    .field("Output length", output.chars().count().to_string())
+                    .footer("All In One · base64");
+                ctx.reply(
+                    MessagePayload::new()
+                        .card(card)
+                        .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
+                )
+                .await?;
+            }
+            Err(msg) => {
+                ctx.reply(MessagePayload::new().card(error_card("🔤 Base64", msg)))
+                    .await?;
+            }
+        }
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::looks_base64;
+
+    #[test]
+    fn detects_base64() {
+        assert!(looks_base64("SGVsbG8gTWF0YWRvcg=="));
+        assert!(!looks_base64("Hello Matador"));
+        assert!(!looks_base64("abc"));
+        assert!(!looks_base64("!!!!"));
+    }
+}
