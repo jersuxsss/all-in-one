@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{AMBER, MessagePayload, error_card};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -25,8 +25,8 @@ pub fn spec() -> CommandSpec {
 
 fn payload(count: usize) -> MessagePayload {
     let flips: Vec<bool> = {
-        let mut rng = rand::thread_rng();
-        (0..count).map(|_| rng.gen_bool(0.5)).collect()
+        let mut rng = rand::rng();
+        (0..count).map(|_| rng.random_bool(0.5)).collect()
     };
     let heads = flips.iter().filter(|h| **h).count();
     let tails = count - heads;

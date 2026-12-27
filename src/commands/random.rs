@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, TEAL, error_card};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -25,8 +25,8 @@ pub fn spec() -> CommandSpec {
 
 fn payload(min: i64, max: i64, count: usize) -> MessagePayload {
     let numbers: Vec<i64> = {
-        let mut rng = rand::thread_rng();
-        (0..count).map(|_| rng.gen_range(min..=max)).collect()
+        let mut rng = rand::rng();
+        (0..count).map(|_| rng.random_range(min..=max)).collect()
     };
     let sum: i64 = numbers.iter().sum();
     let mut card = Card::new("🎲 Random Number")

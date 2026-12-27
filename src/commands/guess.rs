@@ -5,7 +5,7 @@ use crate::store::GuessSession;
 use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE, error_card};
 use anyhow::Result;
 use chrono::Utc;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -26,7 +26,7 @@ pub fn spec() -> CommandSpec {
 }
 
 fn new_session(user_id: &str) -> GuessSession {
-    let target = rand::thread_rng().gen_range(1..=100);
+    let target = rand::rng().random_range(1..=100);
     GuessSession {
         user_id: user_id.to_string(),
         target,

@@ -4,7 +4,7 @@ use crate::image::render_color;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, error_card};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -162,12 +162,12 @@ fn info(input: &str) -> Option<ColorInfo> {
 }
 
 fn random_hex() -> String {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     format!(
         "#{:02x}{:02x}{:02x}",
-        rng.gen_range(0..=255u8),
-        rng.gen_range(0..=255u8),
-        rng.gen_range(0..=255u8)
+        rng.random_range(0..=255u8),
+        rng.random_range(0..=255u8),
+        rng.random_range(0..=255u8)
     )
 }
 

@@ -1,7 +1,7 @@
 use crate::bot::Bot;
 use anyhow::{Context, Result, anyhow};
 use futures_util::{SinkExt, StreamExt};
-use rand::Rng;
+use rand::RngExt;
 use serde_json::Value;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -28,7 +28,7 @@ pub async fn run(bot: Arc<Bot>) {
                 tracing::warn!("gateway error: {err:#}");
             }
         }
-        let jitter = rand::thread_rng().gen_range(0..=400);
+        let jitter = rand::rng().random_range(0..=400);
         let wait = backoff + Duration::from_millis(jitter);
         tracing::info!("reconnecting to gateway in {:.1}s", wait.as_secs_f64());
         tokio::time::sleep(wait).await;

@@ -4,7 +4,7 @@ use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, TEAL, error_card};
 use crate::util::truncate;
 use anyhow::Result;
-use rand::seq::SliceRandom;
+use rand::seq::IndexedRandom;
 use reqwest::Url;
 use serde_json::Value;
 use std::future::Future;
@@ -192,7 +192,7 @@ async fn build_payload(ctx: &Ctx, word: &str) -> MessagePayload {
 
 fn random_word() -> String {
     RANDOM_WORDS
-        .choose(&mut rand::thread_rng())
+        .choose(&mut rand::rng())
         .copied()
         .unwrap_or("serendipity")
         .to_string()

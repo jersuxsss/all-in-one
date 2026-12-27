@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card};
 use crate::ui::{BLUE, MessagePayload};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -108,13 +108,13 @@ pub fn spec() -> CommandSpec {
 }
 
 fn payload(exclude: Option<usize>) -> MessagePayload {
-    let mut rng = rand::thread_rng();
-    let mut idx = rng.gen_range(0..QUOTES.len());
+    let mut rng = rand::rng();
+    let mut idx = rng.random_range(0..QUOTES.len());
     if let Some(ex) = exclude
         && QUOTES.len() > 1
     {
         while idx == ex {
-            idx = rng.gen_range(0..QUOTES.len());
+            idx = rng.random_range(0..QUOTES.len());
         }
     }
     let (quote, author) = QUOTES[idx];

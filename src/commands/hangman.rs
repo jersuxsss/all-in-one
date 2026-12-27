@@ -5,7 +5,7 @@ use crate::store::{GameStats, HangmanSession};
 use crate::ui::{GREEN, MessagePayload, PURPLE, RED, error_card};
 use anyhow::Result;
 use chrono::Utc;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -101,7 +101,7 @@ pub fn spec() -> CommandSpec {
 }
 
 fn new_session(user_id: &str) -> HangmanSession {
-    let (word, hint) = WORDS[rand::thread_rng().gen_range(0..WORDS.len())];
+    let (word, hint) = WORDS[rand::rng().random_range(0..WORDS.len())];
     HangmanSession {
         user_id: user_id.to_string(),
         word: word.to_string(),

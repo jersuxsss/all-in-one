@@ -6,7 +6,7 @@ use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE, RED, error_card};
 use crate::util::truncate;
 use anyhow::Result;
 use chrono::Utc;
-use rand::seq::SliceRandom;
+use rand::seq::IndexedRandom;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -415,7 +415,7 @@ fn pick_question(topic: &str, exclude: Option<usize>) -> usize {
     if candidates.is_empty() {
         candidates = (0..QUESTIONS.len()).collect();
     }
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     for _ in 0..8 {
         if let Some(idx) = candidates.choose(&mut rng)
             && (Some(*idx) != exclude || candidates.len() == 1)

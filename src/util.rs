@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use rand::Rng;
+use rand::RngExt;
 
 /// Matador snowflakes count milliseconds since 2026-01-01T00:00:00Z.
 pub const MATADOR_EPOCH_MS: i64 = 1_767_225_600_000;
@@ -99,9 +99,9 @@ pub fn plural(n: usize, singular: &str, plural: &str) -> String {
 
 pub fn short_id() -> String {
     const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     (0..6)
-        .map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char)
+        .map(|_| CHARS[rng.random_range(0..CHARS.len())] as char)
         .collect()
 }
 

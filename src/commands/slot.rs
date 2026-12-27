@@ -5,7 +5,7 @@ use crate::store::GameStats;
 use crate::ui::{AMBER, BRAND, GREEN, MessagePayload, RED};
 use anyhow::Result;
 use chrono::Utc;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -81,11 +81,11 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
         return Ok(());
     }
     let reels = {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         [
-            SYMBOLS[rng.gen_range(0..SYMBOLS.len())],
-            SYMBOLS[rng.gen_range(0..SYMBOLS.len())],
-            SYMBOLS[rng.gen_range(0..SYMBOLS.len())],
+            SYMBOLS[rng.random_range(0..SYMBOLS.len())],
+            SYMBOLS[rng.random_range(0..SYMBOLS.len())],
+            SYMBOLS[rng.random_range(0..SYMBOLS.len())],
         ]
     };
     let outcome = if reels[0] == reels[1] && reels[1] == reels[2] {
