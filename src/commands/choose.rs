@@ -4,7 +4,7 @@ use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, PURPLE, error_card};
 use crate::util::truncate;
 use anyhow::Result;
-use rand::seq::SliceRandom;
+use rand::seq::IndexedRandom;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -40,7 +40,7 @@ fn parse_options(raw: &str) -> Vec<String> {
 
 fn payload(options: &[String]) -> MessagePayload {
     let picked = options
-        .choose(&mut rand::thread_rng())
+        .choose(&mut rand::rng())
         .cloned()
         .unwrap_or_default();
     let card = Card::new("🎯 Choose")

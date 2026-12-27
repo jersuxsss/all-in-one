@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, PURPLE, error_card};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -167,7 +167,7 @@ struct RolledTerm {
 }
 
 fn roll_terms(terms: &[Term]) -> (i64, Vec<RolledTerm>, i64, i64) {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut total = 0i64;
     let mut min = 0i64;
     let mut max = 0i64;
@@ -189,7 +189,7 @@ fn roll_terms(terms: &[Term]) -> (i64, Vec<RolledTerm>, i64, i64) {
                 sides,
                 keep,
             } => {
-                let rolls: Vec<u32> = (0..*count).map(|_| rng.gen_range(1..=*sides)).collect();
+                let rolls: Vec<u32> = (0..*count).map(|_| rng.random_range(1..=*sides)).collect();
                 let (kept_sum, dropped) = if let Some((high, k)) = keep {
                     let mut sorted = rolls.clone();
                     sorted.sort();

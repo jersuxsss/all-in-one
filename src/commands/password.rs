@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, TEAL, error_card};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use rand::seq::SliceRandom;
 use std::future::Future;
 use std::pin::Pin;
@@ -29,12 +29,12 @@ pub fn spec() -> CommandSpec {
 }
 
 fn generate(length: usize) -> String {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut chars: Vec<char> = Vec::with_capacity(length);
-    chars.push(LOWER[rng.gen_range(0..LOWER.len())] as char);
-    chars.push(UPPER[rng.gen_range(0..UPPER.len())] as char);
-    chars.push(DIGITS[rng.gen_range(0..DIGITS.len())] as char);
-    chars.push(SYMBOLS[rng.gen_range(0..SYMBOLS.len())] as char);
+    chars.push(LOWER[rng.random_range(0..LOWER.len())] as char);
+    chars.push(UPPER[rng.random_range(0..UPPER.len())] as char);
+    chars.push(DIGITS[rng.random_range(0..DIGITS.len())] as char);
+    chars.push(SYMBOLS[rng.random_range(0..SYMBOLS.len())] as char);
     let all: Vec<u8> = LOWER
         .iter()
         .chain(UPPER.iter())
@@ -43,7 +43,7 @@ fn generate(length: usize) -> String {
         .copied()
         .collect();
     while chars.len() < length {
-        chars.push(all[rng.gen_range(0..all.len())] as char);
+        chars.push(all[rng.random_range(0..all.len())] as char);
     }
     chars.shuffle(&mut rng);
     chars.into_iter().collect()

@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card};
 use crate::ui::{AMBER, MessagePayload};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -105,13 +105,13 @@ pub fn spec() -> CommandSpec {
 }
 
 fn payload(exclude: Option<usize>) -> MessagePayload {
-    let mut rng = rand::thread_rng();
-    let mut idx = rng.gen_range(0..JOKES.len());
+    let mut rng = rand::rng();
+    let mut idx = rng.random_range(0..JOKES.len());
     if let Some(ex) = exclude
         && JOKES.len() > 1
     {
         while idx == ex {
-            idx = rng.gen_range(0..JOKES.len());
+            idx = rng.random_range(0..JOKES.len());
         }
     }
     let (setup, punchline) = JOKES[idx];

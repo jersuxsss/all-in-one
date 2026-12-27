@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, PURPLE};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -90,19 +90,19 @@ pub fn spec() -> CommandSpec {
 }
 
 pub fn generate(paragraphs: usize) -> Vec<String> {
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut out = Vec::new();
     for p in 0..paragraphs {
         let mut sentences: Vec<String> = Vec::new();
         if p == 0 {
             sentences.push("Lorem ipsum dolor sit amet, consectetur adipiscing elit.".to_string());
         }
-        let count = rng.gen_range(3..=5);
+        let count = rng.random_range(3..=5);
         for _ in 0..count {
-            let len = rng.gen_range(8..=14);
+            let len = rng.random_range(8..=14);
             let mut sentence = String::new();
             for i in 0..len {
-                let word = WORDS[rng.gen_range(0..WORDS.len())];
+                let word = WORDS[rng.random_range(0..WORDS.len())];
                 if i == 0 {
                     let mut chars = word.chars();
                     if let Some(first) = chars.next() {

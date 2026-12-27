@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card};
 use crate::ui::{MessagePayload, PURPLE};
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -83,13 +83,13 @@ pub fn spec() -> CommandSpec {
 }
 
 fn pick(exclude: Option<usize>) -> usize {
-    let mut rng = rand::thread_rng();
-    let mut idx = rng.gen_range(0..RIDDLES.len());
+    let mut rng = rand::rng();
+    let mut idx = rng.random_range(0..RIDDLES.len());
     if let Some(ex) = exclude
         && RIDDLES.len() > 1
     {
         while idx == ex {
-            idx = rng.gen_range(0..RIDDLES.len());
+            idx = rng.random_range(0..RIDDLES.len());
         }
     }
     idx

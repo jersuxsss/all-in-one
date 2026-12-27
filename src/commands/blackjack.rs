@@ -33,7 +33,7 @@ fn fresh_deck() -> Vec<String> {
             deck.push(format!("{rank}{suit}"));
         }
     }
-    deck.shuffle(&mut rand::thread_rng());
+    deck.shuffle(&mut rand::rng());
     deck
 }
 

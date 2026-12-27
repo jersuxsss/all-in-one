@@ -4,7 +4,7 @@ use crate::model::{Button, Card, Form, FormField, Menu};
 use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE};
 use crate::util::format_duration;
 use anyhow::Result;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -153,7 +153,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             let picked = if specs.is_empty() {
                 None
             } else {
-                Some(rand::thread_rng().gen_range(0..specs.len()))
+                Some(rand::rng().random_range(0..specs.len()))
             };
             if let Some(idx) = picked {
                 ctx.update(detail_payload(&specs[idx], &ctx).await).await?;

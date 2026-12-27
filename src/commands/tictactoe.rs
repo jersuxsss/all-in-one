@@ -5,7 +5,7 @@ use crate::store::{GameStats, TicTacToeSession};
 use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE, RED, error_card};
 use anyhow::Result;
 use chrono::Utc;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -109,7 +109,7 @@ pub fn bot_move(board: &[char; 9]) -> usize {
     if best_moves.is_empty() {
         return 0;
     }
-    best_moves[rand::thread_rng().gen_range(0..best_moves.len())]
+    best_moves[rand::rng().random_range(0..best_moves.len())]
 }
 
 fn cell_symbol(c: char) -> &'static str {

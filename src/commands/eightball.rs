@@ -4,8 +4,8 @@ use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{AMBER, GREEN, MessagePayload, RED};
 use crate::util::truncate;
 use anyhow::Result;
-use rand::Rng;
-use rand::seq::SliceRandom;
+use rand::RngExt;
+use rand::seq::IndexedRandom;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -51,8 +51,8 @@ pub fn spec() -> CommandSpec {
 
 fn payload(question: &str) -> MessagePayload {
     let (answer, color) = {
-        let mut rng = rand::thread_rng();
-        let roll = rng.gen_range(0..3);
+        let mut rng = rand::rng();
+        let roll = rng.random_range(0..3);
         match roll {
             0 => (*POSITIVE.choose(&mut rng).unwrap_or(&"Yes."), GREEN),
             1 => (*NEUTRAL.choose(&mut rng).unwrap_or(&"Maybe."), AMBER),

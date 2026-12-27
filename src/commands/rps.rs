@@ -5,7 +5,7 @@ use crate::store::RpsStats;
 use crate::ui::{AMBER, BRAND, GREEN, MessagePayload, RED};
 use anyhow::Result;
 use chrono::Utc;
-use rand::Rng;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -160,7 +160,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             if !MOVES.contains(&player) {
                 return Ok(());
             }
-            let bot = MOVES[rand::thread_rng().gen_range(0..MOVES.len())];
+            let bot = MOVES[rand::rng().random_range(0..MOVES.len())];
             let outcome = if player == bot {
                 "tie"
             } else if beats(player, bot) {
