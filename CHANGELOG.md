@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Link to the All In One Support server in the README.
+
 ## [0.1.1] - 2026-12-27
 
 ### Changed
