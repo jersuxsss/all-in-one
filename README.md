@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/jersuxsss/all-in-one/actions/workflows/ci.yml"><img src="https://github.com/jersuxsss/all-in-one/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/jersuxsss/all-in-one/releases/latest"><img src="https://img.shields.io/github/v/release/jersuxsss/all-in-one?color=ff69b4" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/rust-1.94%2B-orange.svg?logo=rust&logoColor=white" alt="Rust 1.94+">
   <img src="https://img.shields.io/badge/commands-70-ff69b4.svg" alt="70 commands">
