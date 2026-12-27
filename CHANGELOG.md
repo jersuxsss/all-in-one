@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-27
+
+### Changed
+
+- Updated `rand` from 0.8 to 0.10 and migrated to the new API (`rand::rng()`, `random_range`, `random_bool`, `RngExt`, `IndexedRandom`).
+
 ## [0.1.0] - 2026-12-27
 
 First public release.
@@ -33,5 +39,6 @@ First public release.
 - Expanded `/stats`, `/ping`, `/userinfo`, `/serverinfo`, `/members` and `/invite` with more detail and actions.
 - Formatted the codebase with `rustfmt` and made it clean under `cargo clippy --all-targets -- -D warnings`.
 
-[Unreleased]: https://github.com/jersuxsss/all-in-one/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/jersuxsss/all-in-one/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/jersuxsss/all-in-one/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jersuxsss/all-in-one/releases/tag/v0.1.0
