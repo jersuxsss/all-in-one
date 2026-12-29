@@ -261,7 +261,16 @@ impl Api {
                 None,
             )
             .await?;
-        serde_json::from_value(value).context("failed to parse threads")
+        let mut threads = Vec::new();
+        if let Some(items) = value.as_array() {
+            for item in items {
+                let channel_value = item.get("channel").cloned().unwrap_or_else(|| item.clone());
+                if let Ok(channel) = serde_json::from_value::<Channel>(channel_value) {
+                    threads.push(channel);
+                }
+            }
+        }
+        Ok(threads)
     }
 
     pub async fn delete_thread(&self, thread_id: &str) -> Result<()> {
