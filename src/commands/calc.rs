@@ -4,6 +4,7 @@ use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{BLUE, MessagePayload, error_card};
 use crate::util::format_number;
 use anyhow::Result;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -334,46 +335,111 @@ fn call_function(name: &str, args: &[f64]) -> Result<f64, String> {
         "max" => two(f64::max),
         "pow" => two(f64::powf),
         "hypot" => two(f64::hypot),
+        "atan2" => two(f64::atan2),
+        "log1p" => one(f64::ln_1p),
+        "expm1" => one(f64::exp_m1),
+        "gcd" | "lcm" => {
+            if args.len() != 2 {
+                return Err(format!("{name}() takes exactly two arguments."));
+            }
+            if args
+                .iter()
+                .any(|v| *v < 0.0 || v.fract() != 0.0 || *v > 1e15)
+            {
+                return Err(format!("{name}() needs two non-negative whole numbers."));
+            }
+            let a = args[0] as u64;
+            let b = args[1] as u64;
+            let mut x = a;
+            let mut y = b;
+            while y != 0 {
+                let t = y;
+                y = x % y;
+                x = t;
+            }
+            if name == "gcd" {
+                Ok(x as f64)
+            } else {
+                let lcm = a.checked_div(x).and_then(|q| q.checked_mul(b)).unwrap_or(0);
+                Ok(lcm as f64)
+            }
+        }
         _ => Err(format!("Unknown function '{name}'.")),
+    }
+}
+
+const EXAMPLES: &[&str] = &[
+    "2+2*2",
+    "sqrt(144) + 2^3",
+    "sin(pi/2)",
+    "log10(1000)",
+    "fact(6)",
+    "gcd(84, 30)",
+    "atan2(1, 1)",
+];
+
+fn build_payload(expression: &str) -> MessagePayload {
+    match Parser::new(expression).parse() {
+        Ok(value) => {
+            let mut card = Card::new("🧮 Calculator")
+                .text(format!("{expression} = {}", format_number(value)))
+                .color(BLUE)
+                .field("Expression", expression)
+                .field("Result", format_number(value))
+                .field("Rounded", format!("{value:.4}"));
+            if value.is_finite() && value.fract() == 0.0 && value.abs() < 9_007_199_254_740_992.0 {
+                let n = value as i64;
+                card = card
+                    .field("Integer", n.to_string())
+                    .field("Hex", format!("#{:x}", n.unsigned_abs()))
+                    .field("Binary", format!("{:b}", n.unsigned_abs()));
+            }
+            card = card.footer("All In One · calculator");
+            MessagePayload::new().card(card).buttons(vec![
+                Button::action("calc:example", "🎲 Example"),
+                Button::action("help:page:1", "ℹ️ Help"),
+            ])
+        }
+        Err(msg) => {
+            let card = error_card("🧮 Calculator", "That expression didn't compute.")
+                .field(
+                    "Expression",
+                    if expression.is_empty() {
+                        "(empty)"
+                    } else {
+                        expression
+                    },
+                )
+                .field("Error", msg)
+                .field(
+                    "Syntax",
+                    "Numbers, + - * / % ^, parentheses, sqrt(), cbrt(), sin(), cos(), tan(), log(), ln(), log2(), log10(), exp(), fact(), min(), max(), pow(), hypot(), gcd(), lcm(), pi, e, tau, phi…",
+                );
+            MessagePayload::new().card(card).buttons(vec![
+                Button::action("calc:example", "🎲 Example"),
+                Button::action("help:page:1", "ℹ️ Help"),
+            ])
+        }
     }
 }
 
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let expression = ctx.arg_str("expression").unwrap_or_default();
-        match Parser::new(&expression).parse() {
-            Ok(value) => {
-                let card = Card::new("🧮 Calculator")
-                    .text(format!("{expression} = {}", format_number(value)))
-                    .color(BLUE)
-                    .field("Expression", &expression)
-                    .field("Result", format_number(value))
-                    .footer("All In One · calculator");
-                ctx.reply(
-                    MessagePayload::new()
-                        .card(card)
-                        .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
-                )
-                .await?;
-            }
-            Err(msg) => {
-                let card = error_card("🧮 Calculator", "That expression didn't compute.")
-                    .field("Expression", if expression.is_empty() { "(empty)" } else { &expression })
-                    .field("Error", msg)
-                    .field(
-                        "Syntax",
-                        "Numbers, + - * / % ^, parentheses, sqrt(), sin(), cos(), log(), ln(), fact(), min(), max(), pi, e…",
-                    );
-                ctx.reply(
-                    MessagePayload::new()
-                        .card(card)
-                        .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
-                )
-                .await?;
-            }
-        }
+        ctx.reply(build_payload(&expression)).await?;
         Ok(())
     })
+}
+
+pub async fn on_component(ctx: Ctx) -> Result<()> {
+    if ctx.interaction.name == "calc:example" {
+        let idx = {
+            let mut rng = rand::rng();
+            rng.random_range(0..EXAMPLES.len())
+        };
+        ctx.update(build_payload(EXAMPLES[idx])).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -388,6 +454,9 @@ mod tests {
     fn arithmetic_and_precedence() {
         assert_eq!(eval("2+2*2").unwrap(), 6.0);
         assert_eq!(eval("(2+2)*2").unwrap(), 8.0);
+        assert_eq!(eval("gcd(84, 30)").unwrap(), 6.0);
+        assert_eq!(eval("lcm(4, 6)").unwrap(), 12.0);
+        assert!((eval("atan2(1, 1)").unwrap() - std::f64::consts::FRAC_PI_4).abs() < 1e-9);
         assert_eq!(eval("10/4").unwrap(), 2.5);
         assert_eq!(eval("10%3").unwrap(), 1.0);
         assert_eq!(eval("-3+5").unwrap(), 2.0);

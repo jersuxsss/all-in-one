@@ -162,11 +162,38 @@ async fn build_payload(ctx: &Ctx, word: &str) -> MessagePayload {
                 .collect()
         })
         .unwrap_or_default();
+    let antonyms: Vec<String> = definition
+        .get("antonyms")
+        .and_then(|s| s.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|s| s.as_str())
+                .take(6)
+                .map(|s| s.to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    let meanings_count = entry
+        .get("meanings")
+        .and_then(|m| m.as_array())
+        .map(|arr| arr.len())
+        .unwrap_or(1);
+    let audio = entry
+        .get("phonetics")
+        .and_then(|p| p.as_array())
+        .and_then(|arr| {
+            arr.iter()
+                .filter_map(|p| p.get("audio").and_then(|a| a.as_str()))
+                .find(|a| !a.is_empty())
+                .map(|a| a.to_string())
+        });
 
     let mut card = Card::new(format!("📚 {}", truncate(&display_word, 60)))
         .text(truncate(definition_text, 600))
         .color(TEAL)
-        .field("Part of speech", part_of_speech);
+        .field("Word", truncate(&display_word, 60))
+        .field("Part of speech", part_of_speech)
+        .field("Definition", truncate(definition_text, 600));
     if let Some(phonetic) = phonetic {
         card = card.field("Phonetic", phonetic);
     }
@@ -176,14 +203,22 @@ async fn build_payload(ctx: &Ctx, word: &str) -> MessagePayload {
     if !synonyms.is_empty() {
         card = card.field("Synonyms", synonyms.join(", "));
     }
-    card = card.footer("dictionaryapi.dev · All In One");
+    if !antonyms.is_empty() {
+        card = card.field("Antonyms", antonyms.join(", "));
+    }
+    card = card
+        .field("Meanings", meanings_count.to_string())
+        .footer("dictionaryapi.dev · All In One");
     let mut buttons = vec![
         Button::primary("define:random", "🎲 Random word"),
         Button::action("help:page:6", "ℹ️ Help"),
     ];
+    if let Some(audio) = audio.filter(|a| a.starts_with("http")) {
+        buttons.insert(0, Button::link("🔊 Listen", audio));
+    }
     if display_word.chars().count() <= 80 {
         buttons.insert(
-            1,
+            buttons.len().saturating_sub(1),
             Button::action(format!("define:refresh:{display_word}"), "🔄 Again"),
         );
     }

@@ -4,7 +4,8 @@ use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{BLUE, MessagePayload, error_card};
 use crate::util::{format_duration, human_time};
 use anyhow::Result;
-use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -73,6 +74,7 @@ fn relative(dt: DateTime<Utc>) -> String {
 fn build_payload(input: &str) -> MessagePayload {
     let buttons = vec![
         Button::action("timestamp:now", "🕒 Now"),
+        Button::action("timestamp:random", "🎲 Random"),
         Button::action("help:page:1", "ℹ️ Help"),
     ];
     match parse_input(input) {
@@ -86,6 +88,12 @@ fn build_payload(input: &str) -> MessagePayload {
                 .field(
                     "Date (UTC)",
                     dt.format("%A, %d %B %Y · %H:%M:%S UTC").to_string(),
+                )
+                .field("Weekday", dt.format("%A").to_string())
+                .field("Day of year", dt.ordinal().to_string())
+                .field(
+                    "ISO week",
+                    format!("{}-W{:02}", dt.iso_week().year(), dt.iso_week().week()),
                 )
                 .field("Relative", relative(dt))
                 .field("Input type", kind)
@@ -111,9 +119,19 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
 }
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {
-    if ctx.interaction.name == "timestamp:now" {
-        let now = Utc::now().timestamp().to_string();
-        ctx.update(build_payload(&now)).await?;
+    match ctx.interaction.name.as_str() {
+        "timestamp:now" => {
+            let now = Utc::now().timestamp().to_string();
+            ctx.update(build_payload(&now)).await?;
+        }
+        "timestamp:random" => {
+            let secs = {
+                let mut rng = rand::rng();
+                rng.random_range(946_684_800i64..2_049_513_600i64)
+            };
+            ctx.update(build_payload(&secs.to_string())).await?;
+        }
+        _ => {}
     }
     Ok(())
 }

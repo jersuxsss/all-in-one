@@ -2,7 +2,7 @@ use crate::commands::{Category, CommandSpec};
 use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::store::TriviaSession;
-use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE, RED, error_card};
+use crate::ui::{BLUE, BRAND, GREEN, MessagePayload, PURPLE, RED, error_card};
 use crate::util::truncate;
 use anyhow::Result;
 use chrono::Utc;
@@ -428,6 +428,8 @@ fn pick_question(topic: &str, exclude: Option<usize>) -> usize {
 
 fn question_payload(session: &TriviaSession) -> MessagePayload {
     let q = &QUESTIONS[session.question_idx];
+    let answered = session.asked.saturating_sub(1);
+    let accuracy = (session.score * 100).checked_div(answered).unwrap_or(0);
     let card = Card::new(format!("🧠 Trivia · {}", q.category))
         .text(q.q)
         .color(PURPLE)
@@ -435,6 +437,22 @@ fn question_payload(session: &TriviaSession) -> MessagePayload {
         .field("Question", session.asked.to_string())
         .field("Streak", session.streak.to_string())
         .field("Best streak", session.best_streak.to_string())
+        .field(
+            "Topic",
+            if session.topic.is_empty() {
+                "random".to_string()
+            } else {
+                session.topic.clone()
+            },
+        )
+        .field(
+            "Accuracy",
+            if answered > 0 {
+                format!("{accuracy}%")
+            } else {
+                "—".to_string()
+            },
+        )
         .footer("All In One · trivia · pick an answer");
     let letters = ["A", "B", "C", "D"];
     let mut buttons: Vec<Button> = q
@@ -449,6 +467,8 @@ fn question_payload(session: &TriviaSession) -> MessagePayload {
         })
         .collect();
     buttons.push(Button::action("trivia:end", "🏁 End game"));
+    buttons.push(Button::action("leaderboard:trivia", "🏆 Leaderboard"));
+    buttons.push(Button::action("help:page:2", "ℹ️ Help"));
     MessagePayload::new().card(card).buttons(buttons)
 }
 
@@ -471,6 +491,9 @@ fn result_payload(session: &TriviaSession, chosen: usize) -> MessagePayload {
     MessagePayload::new().card(card).buttons(vec![
         Button::primary("trivia:next", "➡️ Next question"),
         Button::action("trivia:end", "🏁 End game"),
+        Button::action("leaderboard:trivia", "🏆 Leaderboard"),
+        Button::action("trivia:stats", "📊 My stats"),
+        Button::action("help:page:2", "ℹ️ Help"),
     ])
 }
 
@@ -498,6 +521,49 @@ fn final_payload(session: &TriviaSession) -> MessagePayload {
         .footer("All In One · trivia");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary("trivia:new", "🔁 Play again"),
+        Button::action("leaderboard:trivia", "🏆 Leaderboard"),
+        Button::action("trivia:stats", "📊 My stats"),
+        Button::action("help:page:2", "ℹ️ Help"),
+    ])
+}
+
+async fn stats_payload(ctx: &Ctx) -> MessagePayload {
+    let score = ctx
+        .bot
+        .db
+        .get_trivia_score(&ctx.user.id)
+        .await
+        .ok()
+        .flatten();
+    let card = match score {
+        Some(score) => {
+            let accuracy = if score.total_asked > 0 {
+                (score.total_correct * 100) / score.total_asked
+            } else {
+                0
+            };
+            Card::new("📊 Your Trivia Stats")
+                .text("Here's how you've done in trivia so far.")
+                .color(BLUE)
+                .field("Best score", score.best_score.to_string())
+                .field("Best streak", score.best_streak.to_string())
+                .field("Games played", score.games_played.to_string())
+                .field(
+                    "Questions",
+                    format!("{} correct of {}", score.total_correct, score.total_asked),
+                )
+                .field("Accuracy", format!("{accuracy}%"))
+                .footer("All In One · trivia")
+        }
+        None => Card::new("📊 Your Trivia Stats")
+            .text("You haven't finished a trivia game yet — let's change that!")
+            .color(BLUE)
+            .field("Best score", "—")
+            .field("Games played", "0")
+            .footer("All In One · trivia"),
+    };
+    MessagePayload::new().card(card).buttons(vec![
+        Button::primary("trivia:start", "🧠 Play trivia"),
         Button::action("leaderboard:trivia", "🏆 Leaderboard"),
         Button::action("help:page:2", "ℹ️ Help"),
     ])
@@ -574,6 +640,16 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
     }
     let parts: Vec<&str> = ctx.interaction.name.split(':').collect();
     let action = parts.get(1).copied().unwrap_or("");
+    if action == "start" {
+        let session = new_session(&ctx.user.id, "random");
+        ctx.bot.db.save_trivia_session(&session).await?;
+        ctx.update(question_payload(&session)).await?;
+        return Ok(());
+    }
+    if action == "stats" {
+        ctx.update(stats_payload(&ctx).await).await?;
+        return Ok(());
+    }
     let session = ctx.bot.db.get_trivia_session(&ctx.user.id).await?;
     let Some(mut session) = session else {
         ctx.reply_private(MessagePayload::new().card(error_card(

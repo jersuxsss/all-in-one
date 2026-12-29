@@ -38,19 +38,29 @@ fn list_payload(items: &[TodoItem], _user: &User) -> MessagePayload {
         let card = Card::new("📝 Your to-do list")
             .text("Nothing here yet. Add something with /todo action:add text:Buy milk")
             .color(TEAL)
+            .field("Open", "0")
+            .field("Done", "0")
+            .field("Total", "0")
             .footer("All In One · todos");
-        return MessagePayload::new()
-            .card(card)
-            .buttons(vec![Button::action("todo:addform", "➕ Add item")]);
+        return MessagePayload::new().card(card).buttons(vec![
+            Button::primary("todo:addform", "➕ Add item"),
+            Button::action("todo:refresh", "🔄 Refresh"),
+            Button::action("help:page:4", "ℹ️ Help"),
+        ]);
     }
     let open = items.iter().filter(|i| !i.done).count();
     let done = items.len() - open;
+    let completion = (done * 100) / items.len();
     let mut card = Card::new("📝 Your to-do list")
         .text(format!(
             "{} open · {} done — tap a button to update.",
             open, done
         ))
-        .color(TEAL);
+        .color(TEAL)
+        .field("Open", open.to_string())
+        .field("Done", done.to_string())
+        .field("Total", items.len().to_string())
+        .field("Completion", format!("{completion}%"));
     for item in items.iter().take(15) {
         let name = if item.done {
             format!("✅ #{}", item.id)
@@ -66,13 +76,13 @@ fn list_payload(items: &[TodoItem], _user: &User) -> MessagePayload {
     card = card.footer(footer);
 
     let mut buttons: Vec<Button> = Vec::new();
-    for item in items.iter().filter(|i| !i.done).take(8) {
+    for item in items.iter().filter(|i| !i.done).take(4) {
         buttons.push(Button::action(
             format!("todo:done:{}", item.id),
             format!("✅ #{}", item.id),
         ));
     }
-    for item in items.iter().filter(|i| i.done).take(4) {
+    for item in items.iter().filter(|i| i.done).take(2) {
         buttons.push(Button::action(
             format!("todo:remove:{}", item.id),
             format!("🗑️ #{}", item.id),
@@ -82,6 +92,7 @@ fn list_payload(items: &[TodoItem], _user: &User) -> MessagePayload {
         buttons.push(Button::action("todo:clear", "🧹 Clear done"));
     }
     buttons.push(Button::action("todo:addform", "➕ Add item"));
+    buttons.push(Button::action("help:page:4", "ℹ️ Help"));
     MessagePayload::new().card(card).buttons(buttons)
 }
 
@@ -205,6 +216,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
         "clear" => {
             ctx.bot.db.clear_todos(&user_id, false).await?;
         }
+        "refresh" => {}
         "addform" => {
             let form = Form {
                 id: "todo_add".to_string(),

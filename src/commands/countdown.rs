@@ -64,6 +64,8 @@ fn build_payload(raw_date: &str, name: &str) -> MessagePayload {
                 )
                 .field("Target", human_time(target))
                 .field("Now", human_time(now))
+                .field("Time since", format_duration(-diff))
+                .field("Target weekday", target.format("%A").to_string())
                 .footer("All In One · countdown");
                 return MessagePayload::new().card(card).buttons(buttons);
             }
@@ -79,18 +81,24 @@ fn build_payload(raw_date: &str, name: &str) -> MessagePayload {
                 ))
                 .color(PURPLE)
                 .field("Target date", human_time(target))
+                .field("Target weekday", target.format("%A").to_string())
                 .field("Time left", format_duration(diff))
                 .field("Days", days.to_string())
                 .field("Hours", hours.to_string())
                 .field("Minutes", minutes.to_string())
                 .field("Seconds", seconds.to_string())
+                .field("Total hours", (diff / 3_600).to_string())
+                .field("Total minutes", (diff / 60).to_string())
+                .field("Total seconds", diff.to_string())
                 .footer("All In One · countdown");
             MessagePayload::new().card(card).buttons(buttons)
         }
-        Err(msg) => MessagePayload::new().card(error_card("⏳ Countdown", msg).field(
-            "Examples",
-            "2027-01-01 · 2027-06-15 18:00 · 2027-12-31T23:59:59Z",
-        )),
+        Err(msg) => MessagePayload::new()
+            .card(error_card("⏳ Countdown", msg).field(
+                "Examples",
+                "2027-01-01 · 2027-06-15 18:00 · 2027-12-31T23:59:59Z",
+            ))
+            .buttons(vec![Button::action("help:page:2", "ℹ️ Help")]),
     }
 }
 

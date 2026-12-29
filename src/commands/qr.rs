@@ -23,6 +23,29 @@ pub fn spec() -> CommandSpec {
     }
 }
 
+fn content_kind(text: &str) -> &'static str {
+    let trimmed = text.trim();
+    let lower = trimmed.to_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        "Link"
+    } else if lower.starts_with("mailto:") || (trimmed.contains('@') && trimmed.contains('.')) {
+        "Email"
+    } else if lower.starts_with("tel:") {
+        "Phone"
+    } else if lower.starts_with("wifi:") {
+        "Wi-Fi"
+    } else if trimmed.chars().all(|c| c.is_ascii_digit()) {
+        "Number"
+    } else {
+        "Text"
+    }
+}
+
+fn is_link(text: &str) -> bool {
+    let lower = text.trim().to_lowercase();
+    (lower.starts_with("http://") || lower.starts_with("https://")) && !text.trim().contains(' ')
+}
+
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let text = ctx.arg_str("text").unwrap_or_default();
@@ -44,10 +67,13 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
         }
         let label = ctx.arg_str("label").unwrap_or_default();
         let png = render_qr(&text, &label);
+        let kind = content_kind(&text);
         let card = Card::new("🔳 QR Code")
             .text(format!("Scan to open: {}", truncate(&text, 140)))
             .color(TEAL)
             .field("Content", truncate(&text, 300))
+            .field("Type", kind)
+            .field("Characters", text.chars().count().to_string())
             .field(
                 "Label",
                 if label.is_empty() {
@@ -57,10 +83,28 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
                 },
             )
             .footer("All In One · QR codes");
-        let payload = MessagePayload::new()
-            .card(card)
-            .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]);
+        let mut buttons = Vec::new();
+        if is_link(&text) {
+            buttons.push(Button::link("🌐 Open link", text.trim().to_string()));
+        }
+        buttons.push(Button::action("help:page:1", "ℹ️ Help"));
+        let payload = MessagePayload::new().card(card).buttons(buttons);
         ctx.reply_with_image(payload, "qr-code.png", png).await?;
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{content_kind, is_link};
+
+    #[test]
+    fn classifies_qr_content() {
+        assert_eq!(content_kind("https://matador.chat"), "Link");
+        assert_eq!(content_kind("me@example.com"), "Email");
+        assert_eq!(content_kind("12345"), "Number");
+        assert_eq!(content_kind("hello world"), "Text");
+        assert!(is_link("https://matador.chat"));
+        assert!(!is_link("https://matador.chat has spaces"));
+    }
 }

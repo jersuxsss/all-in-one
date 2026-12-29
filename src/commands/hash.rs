@@ -4,6 +4,8 @@ use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, TEAL, error_card};
 use crate::util::truncate;
 use anyhow::Result;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use md5::Md5;
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha512};
@@ -46,14 +48,19 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
         let text = ctx.arg_str("text").unwrap_or_default();
         match hash_text(&algorithm, &text) {
             Ok((digest, bits)) => {
-                let card = Card::new("🔐 Hash")
+                let mut card = Card::new("🔐 Hash")
                     .text(format!("{} hash of your text.", algorithm.to_uppercase()))
                     .color(TEAL)
                     .field("Algorithm", algorithm.to_uppercase())
                     .field("Input", truncate(&text, 300))
                     .field("Hash", &digest)
+                    .field("Hash (uppercase)", digest.to_uppercase())
                     .field("Length", format!("{bits} bits"))
-                    .footer("All In One · hashing");
+                    .field("Input size", format!("{} bytes", text.len()));
+                if let Ok(bytes) = hex::decode(&digest) {
+                    card = card.field("Base64", STANDARD.encode(bytes));
+                }
+                card = card.footer("All In One · hashing");
                 ctx.reply(
                     MessagePayload::new()
                         .card(card)

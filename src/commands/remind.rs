@@ -109,11 +109,14 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
                 ),
             )
             .field("Channel", channel_label)
+            .field("Status", "Pending")
             .field("ID", &id)
             .footer("All In One · reminders");
         let payload = MessagePayload::new().card(card).buttons(vec![
             Button::action(format!("remind:snooze:{id}:10"), "😴 Snooze 10m"),
+            Button::action(format!("remind:snooze:{id}:60"), "😴 Snooze 1h"),
             Button::action(format!("remind:cancel:{id}"), "🗑️ Cancel"),
+            Button::action("help:page:4", "ℹ️ Help"),
         ]);
         ctx.reply_private(payload).await?;
         Ok(())
@@ -144,6 +147,8 @@ pub async fn run(bot: Arc<Bot>) {
                         .text(truncate(&reminder.text, 300))
                         .color(AMBER)
                         .field("Set", human_ts(reminder.created_at))
+                        .field("Due", human_ts(reminder.due_at))
+                        .field("Status", "Due now")
                         .field("ID", &reminder.id)
                         .footer("All In One · reminders"),
                 )
@@ -151,6 +156,7 @@ pub async fn run(bot: Arc<Bot>) {
                     Button::primary(format!("remind:done:{}", reminder.id), "✅ Done"),
                     Button::action(format!("remind:snooze:{}:10", reminder.id), "😴 Snooze 10m"),
                     Button::action(format!("remind:snooze:{}:60", reminder.id), "😴 Snooze 1h"),
+                    Button::action("help:page:4", "ℹ️ Help"),
                 ]);
             match bot.api.send_message(&reminder.channel_id, &payload).await {
                 Ok(_) => {
@@ -181,9 +187,13 @@ fn status_card(title: &str, text: &str, color: &str, reminder: &Reminder) -> Mes
         .text(truncate(text, 300))
         .color(color)
         .field("When", human_ts(reminder.due_at))
+        .field("Status", reminder.status.clone())
+        .field("Created", human_ts(reminder.created_at))
         .field("ID", &reminder.id)
         .footer("All In One · reminders");
-    MessagePayload::new().card(card)
+    MessagePayload::new()
+        .card(card)
+        .buttons(vec![Button::action("help:page:4", "ℹ️ Help")])
 }
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {

@@ -2,7 +2,7 @@ use crate::commands::{Category, CommandSpec};
 use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{AMBER, MessagePayload, error_card};
-use crate::util::{format_compact, format_money};
+use crate::util::{format_compact, format_money, human_ts};
 use anyhow::Result;
 use serde_json::Value;
 use std::future::Future;
@@ -89,125 +89,143 @@ fn format_price(value: f64) -> String {
     }
 }
 
+fn error_payload(title: &str, text: String) -> MessagePayload {
+    MessagePayload::new()
+        .card(error_card(title, text))
+        .buttons(vec![Button::action("help:page:6", "ℹ️ Help")])
+}
+
+async fn build_payload(ctx: &Ctx, raw_coin: &str, currency: &str) -> MessagePayload {
+    let raw_coin = raw_coin.trim();
+    if raw_coin.is_empty() {
+        return error_payload(
+            "Which coin?",
+            "Try /crypto coin:bitcoin or /crypto coin:btc".to_string(),
+        );
+    }
+    let id = coin_id(raw_coin);
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return error_payload(
+            "That coin name doesn't look right",
+            "Use a name or ticker like bitcoin, btc, ethereum or solana.".to_string(),
+        );
+    }
+    let currency = if currency.trim().is_empty() {
+        "usd".to_string()
+    } else {
+        currency.trim().to_lowercase()
+    };
+    if !(2..=6).contains(&currency.len()) || !currency.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return error_payload(
+            "That quote currency doesn't look right",
+            "Use a code like usd, eur or gbp.".to_string(),
+        );
+    }
+    let response = ctx
+        .bot
+        .http
+        .get("https://api.coingecko.com/api/v3/simple/price")
+        .query(&[
+            ("ids", id.clone()),
+            ("vs_currencies", currency.clone()),
+            ("include_24hr_change", "true".to_string()),
+            ("include_market_cap", "true".to_string()),
+            ("include_last_updated_at", "true".to_string()),
+        ])
+        .send()
+        .await;
+    let response = match response {
+        Ok(r) => r,
+        Err(err) => {
+            return error_payload(
+                "Crypto lookup failed",
+                format!("Could not reach CoinGecko: {err}"),
+            );
+        }
+    };
+    let status = response.status();
+    let data: Value = response.json().await.unwrap_or(Value::Null);
+    if !status.is_success() {
+        return error_payload(
+            "Crypto lookup failed",
+            "The price service is busy right now. Try again in a moment.".to_string(),
+        );
+    }
+    let Some(entry) = data.get(&id) else {
+        return error_payload(
+            "Coin not found",
+            format!(
+                "I couldn't find \"{raw_coin}\". Try a CoinGecko id like bitcoin, ethereum or solana."
+            ),
+        );
+    };
+    let Some(price) = entry.get(&currency).and_then(|v| v.as_f64()) else {
+        return error_payload(
+            "Price not available",
+            format!("No {currency} price for that coin. Try currency:usd."),
+        );
+    };
+    let change = entry
+        .get(format!("{currency}_24h_change"))
+        .and_then(|v| v.as_f64());
+    let market_cap = entry
+        .get(format!("{currency}_market_cap"))
+        .and_then(|v| v.as_f64());
+    let updated = entry.get("last_updated_at").and_then(|v| v.as_i64());
+    let cur = currency.to_uppercase();
+    let name = pretty_coin(&id);
+    let mut card = Card::new(format!("🪙 {name}"))
+        .text(format!("{} {cur}", format_price(price)))
+        .color(AMBER)
+        .field("Coin", format!("{name} ({id})"))
+        .field("Price", format!("{} {cur}", format_price(price)))
+        .field("Quote currency", cur.clone());
+    if let Some(change) = change {
+        let (arrow, direction) = if change > 0.0 {
+            ("📈", "Up")
+        } else if change < 0.0 {
+            ("📉", "Down")
+        } else {
+            ("➡️", "Flat")
+        };
+        card = card
+            .field("24h change", format!("{arrow} {:+.2}%", change))
+            .field("24h direction", direction);
+    }
+    if let Some(cap) = market_cap {
+        card = card.field("Market cap", format!("{} {cur}", format_compact(cap)));
+    }
+    if let Some(updated) = updated {
+        card = card.field("Updated", human_ts(updated));
+    }
+    card = card.footer("CoinGecko · All In One");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::action(format!("crypto:refresh:{id}:{currency}"), "🔄 Refresh"),
+        Button::action("help:page:6", "ℹ️ Help"),
+    ])
+}
+
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let raw_coin = ctx.arg_str("coin").unwrap_or_default();
-        if raw_coin.is_empty() {
-            ctx.reply(MessagePayload::new().card(error_card(
-                "Which coin?",
-                "Try /crypto coin:bitcoin or /crypto coin:btc",
-            )))
+        let currency = ctx.arg_str("currency").unwrap_or_else(|| "usd".to_string());
+        ctx.reply(build_payload(&ctx, &raw_coin, &currency).await)
             .await?;
-            return Ok(());
-        }
-        let id = coin_id(&raw_coin);
-        if !id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        {
-            ctx.reply(MessagePayload::new().card(error_card(
-                "That coin name doesn't look right",
-                "Use a name or ticker like bitcoin, btc, ethereum or solana.",
-            )))
-            .await?;
-            return Ok(());
-        }
-        let currency = ctx
-            .arg_str("currency")
-            .unwrap_or_else(|| "usd".to_string())
-            .to_lowercase();
-        if !(2..=6).contains(&currency.len())
-            || !currency.chars().all(|c| c.is_ascii_alphanumeric())
-        {
-            ctx.reply(MessagePayload::new().card(error_card(
-                "That quote currency doesn't look right",
-                "Use a code like usd, eur or gbp.",
-            )))
-            .await?;
-            return Ok(());
-        }
-        let response = ctx
-            .bot
-            .http
-            .get("https://api.coingecko.com/api/v3/simple/price")
-            .query(&[
-                ("ids", id.clone()),
-                ("vs_currencies", currency.clone()),
-                ("include_24hr_change", "true".to_string()),
-                ("include_market_cap", "true".to_string()),
-            ])
-            .send()
-            .await;
-        let response = match response {
-            Ok(r) => r,
-            Err(err) => {
-                ctx.reply(MessagePayload::new().card(error_card(
-                    "Crypto lookup failed",
-                    format!("Could not reach CoinGecko: {err}"),
-                )))
-                .await?;
-                return Ok(());
-            }
-        };
-        let status = response.status();
-        let data: Value = response.json().await.unwrap_or(Value::Null);
-        if !status.is_success() {
-            ctx.reply(MessagePayload::new().card(error_card(
-                "Crypto lookup failed",
-                "The price service is busy right now. Try again in a moment.",
-            )))
-            .await?;
-            return Ok(());
-        }
-        let Some(entry) = data.get(&id) else {
-            ctx.reply(
-                MessagePayload::new().card(error_card(
-                    "Coin not found",
-                    format!(
-                        "I couldn't find \"{raw_coin}\". Try a CoinGecko id like bitcoin, ethereum or solana."
-                    ),
-                )),
-            )
-            .await?;
-            return Ok(());
-        };
-        let Some(price) = entry.get(&currency).and_then(|v| v.as_f64()) else {
-            ctx.reply(MessagePayload::new().card(error_card(
-                "Price not available",
-                format!("No {currency} price for that coin. Try currency:usd."),
-            )))
-            .await?;
-            return Ok(());
-        };
-        let change = entry
-            .get(format!("{currency}_24h_change"))
-            .and_then(|v| v.as_f64());
-        let market_cap = entry
-            .get(format!("{currency}_market_cap"))
-            .and_then(|v| v.as_f64());
-        let cur = currency.to_uppercase();
-        let name = pretty_coin(&id);
-        let mut card = Card::new(format!("🪙 {name}"))
-            .text(format!("{} {cur}", format_price(price)))
-            .color(AMBER)
-            .field("Coin", format!("{name} ({id})"))
-            .field("Price", format!("{} {cur}", format_price(price)));
-        if let Some(change) = change {
-            let arrow = if change >= 0.0 { "📈" } else { "📉" };
-            card = card.field("24h change", format!("{arrow} {:+.2}%", change));
-        }
-        if let Some(cap) = market_cap {
-            card = card.field("Market cap", format!("{} {cur}", format_compact(cap)));
-        }
-        card = card.footer("CoinGecko · All In One");
-        ctx.reply(
-            MessagePayload::new()
-                .card(card)
-                .buttons(vec![Button::action("help:page:6", "ℹ️ Help")]),
-        )
-        .await?;
         Ok(())
     })
+}
+
+pub async fn on_component(ctx: Ctx) -> Result<()> {
+    let parts: Vec<&str> = ctx.interaction.name.splitn(4, ':').collect();
+    if parts.get(1).copied() == Some("refresh")
+        && let (Some(id), Some(currency)) = (parts.get(2).copied(), parts.get(3).copied())
+    {
+        ctx.update(build_payload(&ctx, id, currency).await).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

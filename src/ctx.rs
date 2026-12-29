@@ -110,7 +110,13 @@ impl Ctx {
         format!("@{}", self.user.handle())
     }
 
+    async fn decorate(&self, payload: MessagePayload) -> MessagePayload {
+        let url = self.bot.support_url().await;
+        payload.with_support(&url)
+    }
+
     pub async fn reply(&self, payload: MessagePayload) -> Result<Value> {
+        let payload = self.decorate(payload).await;
         let value = self
             .bot
             .api
@@ -129,6 +135,7 @@ impl Ctx {
     }
 
     pub async fn edit(&self, payload: MessagePayload) -> Result<Value> {
+        let payload = self.decorate(payload).await;
         self.bot
             .api
             .patch_interaction(&self.interaction.id, &self.interaction.token, &payload)
@@ -143,6 +150,7 @@ impl Ctx {
     }
 
     pub async fn send(&self, channel_id: &str, payload: MessagePayload) -> Result<Message> {
+        let payload = self.decorate(payload).await;
         let message = self.bot.api.send_message(channel_id, &payload).await?;
         let _ = self.bot.db.bump_stat("messages_sent", 1).await;
         Ok(message)

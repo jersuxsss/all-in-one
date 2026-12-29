@@ -35,18 +35,24 @@ fn list_payload(notes: &[Note]) -> MessagePayload {
         let card = Card::new("🗒️ Your notes")
             .text("No notes yet. Add one with /note action:add title:My note body:Hello!")
             .color(TEAL)
+            .field("Notes", "0")
             .footer("All In One · notes");
-        return MessagePayload::new()
-            .card(card)
-            .buttons(vec![Button::action("note:addform", "➕ New note")]);
+        return MessagePayload::new().card(card).buttons(vec![
+            Button::primary("note:addform", "➕ New note"),
+            Button::action("note:refresh", "🔄 Refresh"),
+            Button::action("help:page:4", "ℹ️ Help"),
+        ]);
     }
+    let latest = notes.iter().map(|n| n.updated_at).max().unwrap_or(0);
     let mut card = Card::new("🗒️ Your notes")
         .text(format!(
             "{} note{} saved — tap one to read it.",
             notes.len(),
             if notes.len() == 1 { "" } else { "s" }
         ))
-        .color(TEAL);
+        .color(TEAL)
+        .field("Notes", notes.len().to_string())
+        .field("Last updated", human_ts(latest));
     for note in notes.iter().take(15) {
         let preview = if note.body.trim().is_empty() {
             "(empty)".to_string()
@@ -61,7 +67,7 @@ fn list_payload(notes: &[Note]) -> MessagePayload {
     card = card.footer("All In One · notes");
     let mut buttons: Vec<Button> = notes
         .iter()
-        .take(8)
+        .take(6)
         .map(|note| {
             Button::action(
                 format!("note:view:{}", note.id),
@@ -71,10 +77,12 @@ fn list_payload(notes: &[Note]) -> MessagePayload {
         .collect();
     buttons.push(Button::action("note:addform", "➕ New note"));
     buttons.push(Button::action("note:clear", "🧹 Clear all"));
+    buttons.push(Button::action("help:page:4", "ℹ️ Help"));
     MessagePayload::new().card(card).buttons(buttons)
 }
 
 fn note_payload(note: &Note) -> MessagePayload {
+    let words = note.body.split_whitespace().count();
     let card = Card::new(format!("📄 {}", truncate(&note.title, 80)))
         .text(if note.body.trim().is_empty() {
             "(empty note)".to_string()
@@ -82,13 +90,17 @@ fn note_payload(note: &Note) -> MessagePayload {
             truncate(&note.body, 900)
         })
         .color(TEAL)
+        .field("Title", truncate(&note.title, 80))
         .field("ID", &note.id)
+        .field("Words", words.to_string())
+        .field("Characters", note.body.chars().count().to_string())
         .field("Created", human_ts(note.created_at))
         .field("Updated", human_ts(note.updated_at))
         .footer("All In One · notes");
     MessagePayload::new().card(card).buttons(vec![
         Button::action(format!("note:remove:{}", note.id), "🗑️ Delete"),
         Button::action("note:list", "📋 Back to list"),
+        Button::action("help:page:4", "ℹ️ Help"),
     ])
 }
 
@@ -192,8 +204,14 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
                         if removed == 1 { "" } else { "s" }
                     ))
                     .color(TEAL)
+                    .field("Removed", removed.to_string())
+                    .field("Remaining", "0")
                     .footer("All In One · notes");
-                ctx.reply_private(MessagePayload::new().card(card)).await?;
+                ctx.reply_private(MessagePayload::new().card(card).buttons(vec![
+                    Button::action("note:list", "📋 View notes"),
+                    Button::action("help:page:4", "ℹ️ Help"),
+                ]))
+                .await?;
             }
             _ => {
                 ctx.reply_private(
@@ -231,7 +249,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             let notes = ctx.bot.db.list_notes(&user_id).await?;
             ctx.update(list_payload(&notes)).await?;
         }
-        "list" => {
+        "list" | "refresh" => {
             let notes = ctx.bot.db.list_notes(&user_id).await?;
             ctx.update(list_payload(&notes)).await?;
         }

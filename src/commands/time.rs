@@ -3,8 +3,9 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{BLUE, MessagePayload, error_card};
 use anyhow::Result;
-use chrono::Utc;
+use chrono::{Datelike, Utc};
 use chrono_tz::Tz;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -65,6 +66,7 @@ fn build_payload(zone: Option<&str>) -> MessagePayload {
             card = card.footer("All In One · world clock · pass zone:<name> for details");
             MessagePayload::new().card(card).buttons(vec![
                 Button::action("time:refresh", "🔄 Refresh"),
+                Button::action("time:random", "🎲 Random zone"),
                 Button::action("help:page:1", "ℹ️ Help"),
             ])
         }
@@ -77,11 +79,16 @@ fn build_payload(zone: Option<&str>) -> MessagePayload {
                     .field("Time", local.format("%H:%M:%S").to_string())
                     .field("Date", local.format("%A, %d %B %Y").to_string())
                     .field("UTC offset", local.format("%:z").to_string())
+                    .field("UTC time", now.format("%H:%M:%S UTC").to_string())
+                    .field("Day of year", local.ordinal().to_string())
+                    .field("ISO week", format!("{}-W{:02}", local.iso_week().year(), local.iso_week().week()))
                     .field("Unix timestamp", local.timestamp().to_string())
                     .field("Timezone", name)
                     .footer("All In One · world clock");
                 MessagePayload::new().card(card).buttons(vec![
                     Button::action(format!("time:refresh:{name}"), "🔄 Refresh"),
+                    Button::action("time:refresh", "🌍 World clock"),
+                    Button::action("time:random", "🎲 Random zone"),
                     Button::action("help:page:1", "ℹ️ Help"),
                 ])
             }
@@ -101,9 +108,19 @@ fn build_payload(zone: Option<&str>) -> MessagePayload {
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {
     let parts: Vec<&str> = ctx.interaction.name.split(':').collect();
-    if parts.get(1).copied() == Some("refresh") {
-        let zone = parts.get(2).copied();
-        ctx.update(build_payload(zone)).await?;
+    match parts.get(1).copied().unwrap_or("") {
+        "refresh" => {
+            let zone = parts.get(2).copied();
+            ctx.update(build_payload(zone)).await?;
+        }
+        "random" => {
+            let zone = {
+                let mut rng = rand::rng();
+                COMMON_ZONES[rng.random_range(0..COMMON_ZONES.len())]
+            };
+            ctx.update(build_payload(Some(zone))).await?;
+        }
+        _ => {}
     }
     Ok(())
 }

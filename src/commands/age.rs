@@ -131,17 +131,23 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
                 next.format("%A, %B %-d")
             )
         };
+        let sign = crate::commands::zodiac::zodiac(birth.month(), birth.day());
         let card = Card::new("🎂 Age Calculator")
             .text(format!(
                 "You are {years} years, {months} months and {days} days old."
             ))
             .color(BLUE)
             .field("Birthday", birth.format("%B %-d, %Y").to_string())
+            .field("Born on", birth.format("%A").to_string())
             .field(
                 "Age",
                 format!("{years} years, {months} months, {days} days"),
             )
+            .field("Total months", format!("{}", years * 12 + months as i32))
             .field("Days lived", format!("{total_days}"))
+            .field("Weeks lived", format!("{}", total_days / 7))
+            .field("Hours lived", format!("{}", total_days * 24))
+            .field("Zodiac", format!("{} {}", sign.symbol, sign.name))
             .field("Next birthday", next_text)
             .footer("All In One · age calculator");
         ctx.reply(

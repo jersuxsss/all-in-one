@@ -53,50 +53,72 @@ pub fn illumination(fraction: f64) -> f64 {
     (1.0 - (2.0 * PI * fraction).cos()) / 2.0 * 100.0
 }
 
+fn upcoming(now: DateTime<Utc>, fraction: f64, target: f64) -> (i64, String) {
+    let days = ((target - fraction).rem_euclid(1.0) * SYNODIC_MONTH).round() as i64;
+    let date = (now + Duration::days(days)).format("%b %-d").to_string();
+    let text = if days == 0 {
+        "Today".to_string()
+    } else {
+        format!("in {days} day{} · {date}", if days == 1 { "" } else { "s" })
+    };
+    (days, text)
+}
+
+fn build_payload(now: DateTime<Utc>) -> MessagePayload {
+    let age = moon_age(now);
+    let fraction = age / SYNODIC_MONTH;
+    let (emoji, name) = phase_name(fraction);
+    let lit = illumination(fraction);
+    let (to_full, full_text) = upcoming(now, fraction, 0.5);
+    let (to_new, new_text) = upcoming(now, fraction, 0.0);
+    let (_, first_text) = upcoming(now, fraction, 0.25);
+    let (_, last_text) = upcoming(now, fraction, 0.75);
+    let card = Card::new("🌙 Moon Phase")
+        .text(format!("{emoji} {name} · {lit:.0}% illuminated"))
+        .color(BLUE)
+        .field("Phase", format!("{emoji} {name}"))
+        .field("Illumination", format!("{lit:.1}%"))
+        .field("Moon age", format!("{age:.1} days"))
+        .field("Cycle progress", format!("{:.0}%", fraction * 100.0))
+        .field(
+            "Days until full moon",
+            if to_full == 0 {
+                "Today".to_string()
+            } else {
+                to_full.to_string()
+            },
+        )
+        .field(
+            "Days until new moon",
+            if to_new == 0 {
+                "Today".to_string()
+            } else {
+                to_new.to_string()
+            },
+        )
+        .field("Next full moon", full_text)
+        .field("Next new moon", new_text)
+        .field("Next first quarter", first_text)
+        .field("Next last quarter", last_text)
+        .footer("All In One · moon phase");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::action("moon:refresh", "🔄 Refresh"),
+        Button::action("help:page:1", "ℹ️ Help"),
+    ])
+}
+
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
-        let now = Utc::now();
-        let age = moon_age(now);
-        let fraction = age / SYNODIC_MONTH;
-        let (emoji, name) = phase_name(fraction);
-        let lit = illumination(fraction);
-        let to_full = ((0.5 - fraction).rem_euclid(1.0) * SYNODIC_MONTH).round() as i64;
-        let to_new = ((1.0 - fraction).rem_euclid(1.0) * SYNODIC_MONTH).round() as i64;
-        let full_date = (now + Duration::days(to_full)).format("%b %-d").to_string();
-        let new_date = (now + Duration::days(to_new)).format("%b %-d").to_string();
-        let full_text = if to_full == 0 {
-            "Today".to_string()
-        } else {
-            format!(
-                "in {to_full} day{} · {full_date}",
-                if to_full == 1 { "" } else { "s" }
-            )
-        };
-        let new_text = if to_new == 0 {
-            "Today".to_string()
-        } else {
-            format!(
-                "in {to_new} day{} · {new_date}",
-                if to_new == 1 { "" } else { "s" }
-            )
-        };
-        let card = Card::new("🌙 Moon Phase")
-            .text(format!("{emoji} {name} · {lit:.0}% illuminated"))
-            .color(BLUE)
-            .field("Phase", format!("{emoji} {name}"))
-            .field("Illumination", format!("{lit:.1}%"))
-            .field("Moon age", format!("{age:.1} days"))
-            .field("Next full moon", full_text)
-            .field("Next new moon", new_text)
-            .footer("All In One · moon phase");
-        ctx.reply(
-            MessagePayload::new()
-                .card(card)
-                .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
-        )
-        .await?;
+        ctx.reply(build_payload(Utc::now())).await?;
         Ok(())
     })
+}
+
+pub async fn on_component(ctx: Ctx) -> Result<()> {
+    if ctx.interaction.name == "moon:refresh" {
+        ctx.update(build_payload(Utc::now())).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

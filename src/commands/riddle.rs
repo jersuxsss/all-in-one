@@ -95,11 +95,44 @@ fn pick(exclude: Option<usize>) -> usize {
     idx
 }
 
+fn hint_text(answer: &str) -> String {
+    let cleaned: Vec<char> = answer.chars().filter(|c| c.is_alphanumeric()).collect();
+    let first = cleaned
+        .first()
+        .map(|c| c.to_uppercase().to_string())
+        .unwrap_or_else(|| "?".to_string());
+    format!(
+        "Starts with {} · {} letter{}",
+        first,
+        cleaned.len(),
+        if cleaned.len() == 1 { "" } else { "s" }
+    )
+}
+
 fn payload(idx: usize) -> MessagePayload {
-    let (question, _) = RIDDLES[idx.min(RIDDLES.len() - 1)];
+    let idx = idx.min(RIDDLES.len() - 1);
+    let (question, _) = RIDDLES[idx];
     let card = Card::new("🧩 Riddle")
         .text(question)
         .color(PURPLE)
+        .field("Riddle", format!("#{} of {}", idx + 1, RIDDLES.len()))
+        .footer("All In One · riddles");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::primary(format!("riddle:reveal:{idx}"), "👀 Reveal answer"),
+        Button::action(format!("riddle:hint:{idx}"), "💡 Hint"),
+        Button::action(format!("riddle:again:{idx}"), "🔁 Another riddle"),
+        Button::action("help:page:3", "ℹ️ Help"),
+    ])
+}
+
+fn hint_payload(idx: usize) -> MessagePayload {
+    let idx = idx.min(RIDDLES.len() - 1);
+    let (question, answer) = RIDDLES[idx];
+    let card = Card::new("🧩 Riddle · Hint")
+        .text(question)
+        .color(PURPLE)
+        .field("Hint", hint_text(answer))
+        .field("Riddle", format!("#{} of {}", idx + 1, RIDDLES.len()))
         .footer("All In One · riddles");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary(format!("riddle:reveal:{idx}"), "👀 Reveal answer"),
@@ -109,11 +142,13 @@ fn payload(idx: usize) -> MessagePayload {
 }
 
 fn revealed_payload(idx: usize) -> MessagePayload {
-    let (question, answer) = RIDDLES[idx.min(RIDDLES.len() - 1)];
+    let idx = idx.min(RIDDLES.len() - 1);
+    let (question, answer) = RIDDLES[idx];
     let card = Card::new("🧩 Riddle · Answer")
         .text(question)
         .color(PURPLE)
         .field("Answer", answer)
+        .field("Riddle", format!("#{} of {}", idx + 1, RIDDLES.len()))
         .footer("All In One · riddles");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary(format!("riddle:again:{idx}"), "🔁 Another riddle"),
@@ -139,10 +174,25 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
         "reveal" => {
             ctx.update(revealed_payload(idx)).await?;
         }
+        "hint" => {
+            ctx.update(hint_payload(idx)).await?;
+        }
         "again" => {
             ctx.update(payload(pick(Some(idx)))).await?;
         }
         _ => {}
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::hint_text;
+
+    #[test]
+    fn builds_answer_hint() {
+        assert_eq!(hint_text("A piano."), "Starts with A · 6 letters");
+        assert_eq!(hint_text("A towel."), "Starts with A · 6 letters");
+        assert_eq!(hint_text("A coin."), "Starts with A · 5 letters");
+    }
 }

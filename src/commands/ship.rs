@@ -49,6 +49,49 @@ fn verdict(score: u64) -> (&'static str, &'static str) {
     }
 }
 
+fn meter(score: u64) -> String {
+    let filled = (score / 10).min(10) as usize;
+    format!("{}{}", "█".repeat(filled), "░".repeat(10 - filled))
+}
+
+fn ship_name(first: &str, second: &str) -> String {
+    let a: String = first
+        .trim()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .take(3)
+        .collect();
+    let b: String = {
+        let cleaned: Vec<char> = second
+            .trim()
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect();
+        let start = cleaned.len().saturating_sub(3);
+        cleaned[start..].iter().collect()
+    };
+    let combined = format!("{a}{b}");
+    if combined.is_empty() {
+        "—".to_string()
+    } else {
+        let mut chars = combined.chars();
+        match chars.next() {
+            Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str().to_lowercase()),
+            None => "—".to_string(),
+        }
+    }
+}
+
+fn vibe(score: u64) -> &'static str {
+    match score {
+        0..=19 => "Opposites attract — or maybe not.",
+        20..=39 => "A slow burn that could grow.",
+        40..=59 => "There's a spark worth exploring.",
+        60..=79 => "A strong match with great chemistry.",
+        _ => "A match made in heaven!",
+    }
+}
+
 fn build(first: &str, second: &str) -> (MessagePayload, Vec<u8>) {
     let score = score_for(first, second);
     let (label, color) = verdict(score);
@@ -60,7 +103,14 @@ fn build(first: &str, second: &str) -> (MessagePayload, Vec<u8>) {
         ))
         .color(color)
         .field("Score", format!("{score}%"))
+        .field("Meter", meter(score))
         .field("Verdict", label)
+        .field("Vibe", vibe(score))
+        .field("Ship name", ship_name(first, second))
+        .field(
+            "Pair",
+            format!("{} + {}", truncate(first, 40), truncate(second, 40)),
+        )
         .footer("All In One · ship");
     let mut buttons = vec![Button::action("help:page:3", "ℹ️ Help")];
     let pair = format!("{first}|{second}");
@@ -98,7 +148,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::score_for;
+    use super::{meter, score_for, ship_name};
 
     #[test]
     fn score_is_deterministic_and_order_independent() {
@@ -107,5 +157,13 @@ mod tests {
         assert_eq!(a, b);
         assert!(a <= 100);
         assert_eq!(a, score_for("iker", "matador"));
+    }
+
+    #[test]
+    fn builds_meter_and_ship_name() {
+        assert_eq!(meter(0), "░░░░░░░░░░");
+        assert_eq!(meter(100), "██████████");
+        assert_eq!(meter(50), "█████░░░░░");
+        assert_eq!(ship_name("Iker", "Matador"), "Ikedor");
     }
 }

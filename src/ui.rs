@@ -99,6 +99,20 @@ impl MessagePayload {
         self.files = files;
         self
     }
+
+    pub fn with_support(mut self, url: &str) -> Self {
+        let already = self
+            .buttons
+            .iter()
+            .any(|b| b.url.as_deref() == Some(url) || b.label.to_lowercase().contains("support"));
+        if already {
+            return self;
+        }
+        if self.buttons.len() < 10 {
+            self.buttons.push(Button::link("🆘 Support", url));
+        }
+        self
+    }
 }
 
 pub fn error_card(title: impl Into<String>, text: impl Into<String>) -> Card {

@@ -194,6 +194,22 @@ fn payload(
         .color(color)
         .field("Your hand", player_text)
         .field("Dealer", dealer_text)
+        .field(
+            "Your total",
+            format!("{p_total}{}", if p_soft { " soft" } else { "" }),
+        )
+        .field(
+            "Deck remaining",
+            split_cards(&session.deck).len().to_string(),
+        )
+        .field(
+            "Games played",
+            stats.map(|s| s.played()).unwrap_or(0).to_string(),
+        )
+        .field(
+            "Win rate",
+            format!("{}%", stats.map(|s| s.win_rate()).unwrap_or(0)),
+        )
         .field("Record", record_text(stats))
         .footer("All In One · blackjack");
     let buttons = if session.finished {
@@ -206,6 +222,7 @@ fn payload(
             Button::primary("bj:hit", "🃏 Hit"),
             Button::action("bj:stand", "✋ Stand"),
             Button::action("bj:new", "🔄 New game"),
+            Button::action("help:page:2", "ℹ️ Help"),
         ]
     };
     MessagePayload::new().card(card).buttons(buttons)

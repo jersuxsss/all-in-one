@@ -38,13 +38,31 @@ fn verdict(score: u64) -> &'static str {
     }
 }
 
+fn stars(score: u64) -> String {
+    let filled = ((score + 10) / 20).min(5) as usize;
+    format!("{}{}", "★".repeat(filled), "☆".repeat(5 - filled))
+}
+
+fn review(score: u64) -> &'static str {
+    match score {
+        0..=19 => "Would not recommend. Maybe next time!",
+        20..=39 => "It's okay, but nothing special.",
+        40..=59 => "Worth a try if you're curious.",
+        60..=79 => "Solid pick — would recommend to a friend.",
+        _ => "An absolute must-try. 10/10!",
+    }
+}
+
 fn payload(thing: &str) -> MessagePayload {
     let score = stable_hash(&thing.trim().to_lowercase()) % 101;
     let card = Card::new("⭐ Rate Anything")
         .text(format!("Rating: {}", truncate(thing, 120)))
         .color(AMBER)
         .field("Rating", format!("{score}/100"))
+        .field("Stars", stars(score))
         .field("Verdict", verdict(score))
+        .field("Review", review(score))
+        .field("Thing", truncate(thing, 120))
         .footer("All In One · rate");
     let mut buttons = vec![Button::action("help:page:3", "ℹ️ Help")];
     if thing.chars().count() <= 80 {

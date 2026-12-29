@@ -3,6 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card};
 use crate::ui::{AMBER, MessagePayload};
 use anyhow::Result;
+use chrono::{Datelike, Utc};
 use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
@@ -62,6 +63,21 @@ pub fn spec() -> CommandSpec {
     }
 }
 
+fn payload_for(idx: usize) -> MessagePayload {
+    let idx = idx.min(FACTS.len() - 1);
+    let card = Card::new("💡 Did you know?")
+        .text(FACTS[idx])
+        .color(AMBER)
+        .field("Fact", format!("#{} of {}", idx + 1, FACTS.len()))
+        .field("Topic", "General knowledge")
+        .footer("All In One · fun facts");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::primary(format!("fact:again:{idx}"), "🔁 Another fact"),
+        Button::action("fact:today", "📅 Fact of the day"),
+        Button::action("help:page:3", "ℹ️ Help"),
+    ])
+}
+
 fn payload(exclude: Option<usize>) -> MessagePayload {
     let mut rng = rand::rng();
     let mut idx = rng.random_range(0..FACTS.len());
@@ -72,14 +88,7 @@ fn payload(exclude: Option<usize>) -> MessagePayload {
             idx = rng.random_range(0..FACTS.len());
         }
     }
-    let card = Card::new("💡 Did you know?")
-        .text(FACTS[idx])
-        .color(AMBER)
-        .footer("All In One · fun facts");
-    MessagePayload::new().card(card).buttons(vec![
-        Button::primary(format!("fact:again:{idx}"), "🔁 Another fact"),
-        Button::action("help:page:3", "ℹ️ Help"),
-    ])
+    payload_for(idx)
 }
 
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
@@ -91,9 +100,16 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {
     let parts: Vec<&str> = ctx.interaction.name.split(':').collect();
-    if parts.get(1).copied() == Some("again") {
-        let exclude = parts.get(2).and_then(|p| p.parse::<usize>().ok());
-        ctx.update(payload(exclude)).await?;
+    match parts.get(1).copied().unwrap_or("") {
+        "again" => {
+            let exclude = parts.get(2).and_then(|p| p.parse::<usize>().ok());
+            ctx.update(payload(exclude)).await?;
+        }
+        "today" => {
+            let idx = (Utc::now().ordinal() as usize) % FACTS.len();
+            ctx.update(payload_for(idx)).await?;
+        }
+        _ => {}
     }
     Ok(())
 }

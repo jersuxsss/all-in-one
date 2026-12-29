@@ -993,6 +993,31 @@ impl Db {
         }
         Ok(out)
     }
+
+    pub async fn table_counts(&self) -> Result<HashMap<String, i64>> {
+        let conn = self.conn.lock().await;
+        let tables = [
+            "polls",
+            "reminders",
+            "todos",
+            "notes",
+            "trivia_sessions",
+            "trivia_scores",
+            "rps_stats",
+            "game_stats",
+            "wyr_votes",
+            "command_usage",
+        ];
+        let mut out = HashMap::new();
+        for table in tables {
+            let count: i64 =
+                conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })?;
+            out.insert(table.to_string(), count);
+        }
+        Ok(out)
+    }
 }
 
 fn map_reminder(row: &rusqlite::Row<'_>) -> rusqlite::Result<Reminder> {

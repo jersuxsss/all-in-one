@@ -110,6 +110,7 @@ fn question_payload(idx: usize) -> MessagePayload {
     let card = Card::new("🤔 Would You Rather…")
         .text("Pick the option you'd rather do and see how everyone else voted.")
         .color(PURPLE)
+        .field("Question", format!("#{} of {}", idx + 1, QUESTIONS.len()))
         .field("Option A", a)
         .field("Option B", b)
         .footer("All In One · would you rather");
@@ -123,17 +124,26 @@ fn question_payload(idx: usize) -> MessagePayload {
             format!("🅱️ {}", truncate(b, 60)),
         ),
         Button::action(format!("wyr:next:{idx}"), "🔄 Another question"),
+        Button::action("help:page:2", "ℹ️ Help"),
     ])
 }
 
-fn results_payload(idx: usize, a_votes: i64, b_votes: i64) -> MessagePayload {
+fn results_payload(idx: usize, a_votes: i64, b_votes: i64, option: i64) -> MessagePayload {
     let (a, b) = QUESTIONS[idx.min(QUESTIONS.len() - 1)];
     let total = (a_votes + b_votes).max(1);
     let a_pct = (a_votes * 100) / total;
     let b_pct = 100 - a_pct;
+    let leading = if a_votes > b_votes {
+        "Option A"
+    } else if b_votes > a_votes {
+        "Option B"
+    } else {
+        "It's a tie"
+    };
     let card = Card::new("📊 Would You Rather…")
         .text("Here's how the votes landed.")
         .color(PURPLE)
+        .field("Question", format!("#{} of {}", idx + 1, QUESTIONS.len()))
         .field(
             "Option A",
             format!(
@@ -149,6 +159,11 @@ fn results_payload(idx: usize, a_votes: i64, b_votes: i64) -> MessagePayload {
             ),
         )
         .field("Total votes", total.to_string())
+        .field("Leading", leading)
+        .field(
+            "Your vote",
+            if option == 0 { "Option A" } else { "Option B" },
+        )
         .footer("All In One · would you rather");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary(format!("wyr:next:{idx}"), "🔄 Another question"),
@@ -178,7 +193,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
                 .unwrap_or(0)
                 .clamp(0, 1);
             let (a, b) = ctx.bot.db.wyr_vote(idx as i64, option).await?;
-            ctx.update(results_payload(idx, a, b)).await?;
+            ctx.update(results_payload(idx, a, b, option)).await?;
         }
         "next" => {
             ctx.update(question_payload(pick(Some(idx)))).await?;

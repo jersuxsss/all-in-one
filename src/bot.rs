@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::RwLock;
 
 #[derive(Debug, Clone, Default)]
@@ -41,6 +41,7 @@ pub struct Bot {
     pub me: RwLock<Option<User>>,
     pub servers: RwLock<HashMap<String, Server>>,
     pub gateway: RwLock<GatewayInfo>,
+    support_invite_cache: RwLock<Option<(String, i64)>>,
 }
 
 impl Bot {
@@ -65,6 +66,7 @@ impl Bot {
             me: RwLock::new(me),
             servers: RwLock::new(HashMap::new()),
             gateway: RwLock::new(GatewayInfo::default()),
+            support_invite_cache: RwLock::new(None),
         }
     }
 
@@ -73,6 +75,61 @@ impl Bot {
             "{}/authorize?client_id={}&scope=bot+commands&permissions=3665020",
             self.config.base_url, self.app_id
         )
+    }
+
+    pub async fn support_url(&self) -> String {
+        if let Some(url) = &self.config.support_invite {
+            return url.clone();
+        }
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        if let Some((url, expires)) = self.support_invite_cache.read().await.clone()
+            && (expires == 0 || expires > now + 86_400)
+        {
+            return url;
+        }
+        let server_id = &self.config.support_server_id;
+        let mut chosen: Option<(String, i64)> = None;
+        if let Ok(value) = self.api.list_server_invites(server_id).await
+            && let Some(items) = value.as_array()
+        {
+            for item in items {
+                let code = item.get("code").and_then(|v| v.as_str()).unwrap_or("");
+                let expires = item.get("expires").and_then(|v| v.as_i64()).unwrap_or(0);
+                if !code.is_empty() && (expires == 0 || expires > now + 86_400) {
+                    chosen = Some((
+                        format!("{}/servers/invites/{code}", self.config.base_url),
+                        expires,
+                    ));
+                    break;
+                }
+            }
+        }
+        if chosen.is_none() {
+            match self.api.create_server_invite(server_id).await {
+                Ok(value) => {
+                    let code = value.get("code").and_then(|v| v.as_str()).unwrap_or("");
+                    let expires = value
+                        .get("expires")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(now + 7 * 86_400);
+                    if !code.is_empty() {
+                        chosen = Some((
+                            format!("{}/servers/invites/{code}", self.config.base_url),
+                            expires,
+                        ));
+                    }
+                }
+                Err(err) => tracing::warn!("could not create support invite: {err:#}"),
+            }
+        }
+        if let Some((url, expires)) = chosen {
+            *self.support_invite_cache.write().await = Some((url.clone(), expires));
+            return url;
+        }
+        format!("{}/servers/invites/q3qVMxRzyG", self.config.base_url)
     }
 
     pub async fn migrate_legacy_store(&self) {

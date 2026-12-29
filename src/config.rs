@@ -9,6 +9,11 @@ pub struct Config {
     pub shard: Option<String>,
     pub debug_events: bool,
     pub data_dir: PathBuf,
+    pub support_server_id: String,
+    pub support_channel_id: String,
+    pub support_role_id: String,
+    pub support_invite: Option<String>,
+    pub github_url: String,
 }
 
 impl Config {
@@ -33,6 +38,14 @@ impl Config {
         let data_dir = std::env::var("MATADOR_DATA_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("data"));
+        let support_server_id = env_or("SUPPORT_SERVER_ID", "130667559715340288");
+        let support_channel_id = env_or("SUPPORT_CHANNEL_ID", "130819141861900288");
+        let support_role_id = env_or("SUPPORT_ROLE_ID", "130819197302210560");
+        let support_invite = std::env::var("SUPPORT_SERVER_INVITE")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let github_url = env_or("GITHUB_URL", "https://github.com/jersuxsss/all-in-one");
         Ok(Self {
             base_url,
             token,
@@ -40,6 +53,11 @@ impl Config {
             shard,
             debug_events,
             data_dir,
+            support_server_id,
+            support_channel_id,
+            support_role_id,
+            support_invite,
+            github_url,
         })
     }
 
@@ -57,4 +75,12 @@ impl Config {
         }
         url
     }
+}
+
+fn env_or(key: &str, default: &str) -> String {
+    std::env::var(key)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| default.to_string())
 }

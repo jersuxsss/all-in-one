@@ -59,12 +59,22 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
             return Ok(());
         }
         let points = ctx.arg_i64("points").unwrap_or(100).clamp(0, 1000);
+        let (tier, badge, rarity) = match points {
+            0..=49 => ("Bronze", "🥉", "Common"),
+            50..=99 => ("Silver", "🥈", "Uncommon"),
+            100..=249 => ("Gold", "🥇", "Rare"),
+            250..=499 => ("Platinum", "💎", "Epic"),
+            _ => ("Diamond", "🌟", "Legendary"),
+        };
         let png = render_achievement(&title, &text, points);
         let card = Card::new("🏆 Achievement Unlocked")
             .text(truncate(&text, 200))
             .color(AMBER)
             .field("Title", title)
+            .field("Description", truncate(&text, 200))
             .field("Points", format!("{points} pts"))
+            .field("Tier", format!("{badge} {tier}"))
+            .field("Rarity", rarity)
             .footer("All In One · achievements");
         let payload = MessagePayload::new()
             .card(card)

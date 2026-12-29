@@ -93,8 +93,10 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
         let kind = field(&data, &["type"]);
         let continent = field(&data, &["continent"]);
         let country = field(&data, &["country"]);
+        let country_code = field(&data, &["country_code"]);
         let region = field(&data, &["region"]);
         let city = field(&data, &["city"]);
+        let postal = field(&data, &["postal"]);
         let lat = data.get("latitude").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let lon = data
             .get("longitude")
@@ -127,6 +129,25 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
         if !continent.is_empty() {
             card = card.field("Continent", continent);
         }
+        if !country.is_empty() {
+            card = card.field(
+                "Country",
+                if country_code.is_empty() {
+                    country.clone()
+                } else {
+                    format!("{country} ({country_code})")
+                },
+            );
+        }
+        if !region.is_empty() {
+            card = card.field("Region", region);
+        }
+        if !city.is_empty() {
+            card = card.field("City", city);
+        }
+        if !postal.is_empty() {
+            card = card.field("Postal code", postal);
+        }
         if !isp.is_empty() {
             card = card.field("ISP", truncate(&isp, 80));
         }
@@ -142,12 +163,16 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
         card = card
             .field("Coordinates", format!("{lat:.4}, {lon:.4}"))
             .footer("ipwho.is · All In One");
-        ctx.reply(
-            MessagePayload::new()
-                .card(card)
-                .buttons(vec![Button::action("help:page:6", "ℹ️ Help")]),
-        )
-        .await?;
+        let mut buttons = Vec::new();
+        if lat != 0.0 || lon != 0.0 {
+            buttons.push(Button::link(
+                "🗺️ Open map",
+                format!("https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=10/{lat}/{lon}"),
+            ));
+        }
+        buttons.push(Button::action("help:page:6", "ℹ️ Help"));
+        ctx.reply(MessagePayload::new().card(card).buttons(buttons))
+            .await?;
         Ok(())
     })
 }

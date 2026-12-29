@@ -142,74 +142,115 @@ fn convert(value: f64, from: &Unit, to: &Unit) -> Result<f64, String> {
     }
 }
 
+const SUPPORTED_UNITS: &str = "Length: mm, cm, m, km, in, ft, yd, mi, nmi · Mass: mg, g, kg, t, oz, lb, st · Temperature: c, f, k · Speed: mps, kmh, mph, kn · Data: b, kb, mb, gb, tb · Time: s, min, h, d, wk · Volume: ml, l, gal, qt, pt, cup, floz · Area: cm2, m2, km2, ha, acre, ft2, mi2 · Pressure: pa, kpa, bar, atm, psi · Energy: j, kj, cal, kcal, wh, kwh";
+
+fn swap_button(raw_value: &str, raw_from: &str, raw_to: &str) -> Option<Button> {
+    let id = format!("convert:swap:{raw_value}:{raw_from}:{raw_to}");
+    let safe = [raw_value, raw_from, raw_to].iter().all(|part| {
+        !part.is_empty()
+            && part.len() <= 20
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '/' | ' '))
+    });
+    (safe && id.len() <= 90).then(|| Button::action(id, "🔄 Swap units"))
+}
+
+fn build_payload(raw_value: &str, raw_from: &str, raw_to: &str) -> MessagePayload {
+    let help = Button::action("help:page:1", "ℹ️ Help");
+    let value: f64 = match raw_value.replace(',', ".").parse::<f64>() {
+        Ok(v) if v.is_finite() => v,
+        _ => {
+            return MessagePayload::new().card(
+                error_card(
+                    "Invalid number",
+                    format!(
+                        "\"{raw_value}\" is not a number. Try /convert value:100 from:km to:mi"
+                    ),
+                )
+                .field("Supported units", SUPPORTED_UNITS),
+            );
+        }
+    };
+    let (Some(from), Some(to)) = (unit(raw_from), unit(raw_to)) else {
+        return MessagePayload::new().card(
+            error_card(
+                "Unknown unit",
+                format!("I don't know how to convert \"{raw_from}\" to \"{raw_to}\"."),
+            )
+            .field("Supported units", SUPPORTED_UNITS),
+        );
+    };
+    match convert(value, &from, &to) {
+        Ok(result) => {
+            let mut card = Card::new("📐 Unit Converter")
+                .text(format!(
+                    "{} {} = {} {}",
+                    format_number(value),
+                    from.label,
+                    format_number(result),
+                    to.label
+                ))
+                .color(TEAL)
+                .field("Value", format_number(value))
+                .field("From", format!("{} ({})", from.label, from.category))
+                .field("To", format!("{} ({})", to.label, to.category))
+                .field("Result", format_number(result))
+                .field("Category", from.category);
+            if let Ok(unit_rate) = convert(1.0, &from, &to) {
+                card = card.field(
+                    "Rate",
+                    format!(
+                        "1 {} = {} {}",
+                        from.label,
+                        format_number(unit_rate),
+                        to.label
+                    ),
+                );
+            }
+            if let Ok(inverse) = convert(1.0, &to, &from) {
+                card = card.field(
+                    "Inverse",
+                    format!("1 {} = {} {}", to.label, format_number(inverse), from.label),
+                );
+            }
+            card = card.footer("All In One · unit converter");
+            let mut buttons = Vec::new();
+            if let Some(btn) = swap_button(raw_value, raw_from, raw_to) {
+                buttons.push(btn);
+            }
+            buttons.push(help);
+            MessagePayload::new().card(card).buttons(buttons)
+        }
+        Err(msg) => MessagePayload::new()
+            .card(error_card("Conversion failed", msg).field("Supported units", SUPPORTED_UNITS))
+            .buttons(vec![help]),
+    }
+}
+
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let raw_value = ctx.arg_str("value").unwrap_or_default();
         let raw_from = ctx.arg_str("from").unwrap_or_default();
         let raw_to = ctx.arg_str("to").unwrap_or_default();
-        let value: f64 = match raw_value.replace(',', ".").parse::<f64>() {
-            Ok(v) if v.is_finite() => v,
-            _ => {
-                ctx.reply(MessagePayload::new().card(error_card(
-                    "Invalid number",
-                    format!(
-                        "\"{raw_value}\" is not a number. Try /convert value:100 from:km to:mi"
-                    ),
-                )))
-                .await?;
-                return Ok(());
-            }
-        };
-        let (Some(from), Some(to)) = (unit(&raw_from), unit(&raw_to)) else {
-            ctx.reply(
-                MessagePayload::new().card(
-                    error_card(
-                        "Unknown unit",
-                        format!("I don't know how to convert \"{raw_from}\" to \"{raw_to}\"."),
-                    )
-                    .field(
-                        "Supported units",
-                        "Length: mm, cm, m, km, in, ft, yd, mi, nmi · Mass: mg, g, kg, t, oz, lb, st · Temperature: c, f, k · Speed: mps, kmh, mph, kn · Data: b, kb, mb, gb, tb · Time: s, min, h, d, wk · Volume: ml, l, gal, qt, pt, cup, floz · Area: cm2, m2, km2, ha, acre, ft2, mi2 · Pressure: pa, kpa, bar, atm, psi · Energy: j, kj, cal, kcal, wh, kwh",
-                    ),
-                ),
-            )
+        ctx.reply(build_payload(&raw_value, &raw_from, &raw_to))
             .await?;
-            return Ok(());
-        };
-        match convert(value, &from, &to) {
-            Ok(result) => {
-                let card = Card::new("📐 Unit Converter")
-                    .text(format!(
-                        "{} {} = {} {}",
-                        format_number(value),
-                        from.label,
-                        format_number(result),
-                        to.label
-                    ))
-                    .color(TEAL)
-                    .field("Value", format_number(value))
-                    .field("From", format!("{} ({})", from.label, from.category))
-                    .field("To", format!("{} ({})", to.label, to.category))
-                    .field("Result", format_number(result))
-                    .footer("All In One · unit converter");
-                ctx.reply(
-                    MessagePayload::new()
-                        .card(card)
-                        .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
-                )
-                .await?;
-            }
-            Err(msg) => {
-                ctx.reply(
-                    MessagePayload::new()
-                        .card(error_card("Conversion failed", msg))
-                        .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
-                )
-                .await?;
-            }
-        }
         Ok(())
     })
+}
+
+pub async fn on_component(ctx: Ctx) -> Result<()> {
+    let parts: Vec<&str> = ctx.interaction.name.splitn(5, ':').collect();
+    if parts.get(1).copied() == Some("swap")
+        && let (Some(value), Some(from), Some(to)) = (
+            parts.get(2).copied(),
+            parts.get(3).copied(),
+            parts.get(4).copied(),
+        )
+    {
+        ctx.update(build_payload(value, to, from)).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

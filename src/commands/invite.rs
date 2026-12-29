@@ -21,6 +21,7 @@ pub fn spec() -> CommandSpec {
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let url = ctx.bot.invite_url();
+        let support_url = ctx.bot.support_url().await;
         let card = Card::new("➕ Invite All In One")
             .text(format!(
                 "Add All In One to your server and unlock {} commands — insights, tools, games, polls, reminders and more.",
@@ -28,11 +29,17 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
             ))
             .color(BRAND)
             .field("Invite link", &url)
+            .field("Support server", &support_url)
             .field("Scopes", "bot, commands")
             .field("Permissions", "3665020")
+            .field(
+                "Permissions include",
+                "View channels, send messages, embed links, attach files, read history and manage messages",
+            )
             .footer("All In One · invite");
         ctx.reply(MessagePayload::new().card(card).buttons(vec![
             Button::link("➕ Open invite link", url),
+            Button::link("🆘 Support server", &support_url),
             Button::action("help:page:0", "ℹ️ Help"),
         ]))
         .await?;

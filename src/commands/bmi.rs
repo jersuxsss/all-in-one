@@ -38,6 +38,61 @@ pub fn category(bmi: f64) -> &'static str {
     }
 }
 
+fn healthy_delta(weight: f64, value: f64, low: f64, high: f64) -> String {
+    if value < 18.5 {
+        format!("Gain {:.1} kg to reach the healthy range", low - weight)
+    } else if value >= 25.0 {
+        format!("Lose {:.1} kg to reach the healthy range", weight - high)
+    } else {
+        "You're within the healthy range".to_string()
+    }
+}
+
+fn payload(weight: f64, height: f64) -> MessagePayload {
+    let value = bmi(weight, height);
+    let m = height / 100.0;
+    let low = 18.5 * m * m;
+    let high = 24.9 * m * m;
+    let card = Card::new("⚖️ BMI Calculator")
+        .text(format!("Your BMI is {value:.1} — {}", category(value)))
+        .color(GREEN)
+        .field("Weight", format!("{weight:.1} kg"))
+        .field("Height", format!("{height:.0} cm"))
+        .field("BMI", format!("{value:.1}"))
+        .field("BMI prime", format!("{:.2}", value / 25.0))
+        .field("Category", category(value))
+        .field("Healthy range", format!("{low:.1} – {high:.1} kg"))
+        .field("Goal", healthy_delta(weight, value, low, high))
+        .footer("All In One · health tools");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::action(
+            format!("bmi:chart:{weight:.1}:{height:.0}"),
+            "📊 Categories",
+        ),
+        Button::action("help:page:1", "ℹ️ Help"),
+    ])
+}
+
+fn chart_payload(weight: f64, height: f64) -> MessagePayload {
+    let value = bmi(weight, height);
+    let card = Card::new("📊 BMI Categories")
+        .text(format!("Your BMI is {value:.1} — {}", category(value)))
+        .color(GREEN)
+        .field("Underweight", "Below 18.5")
+        .field("Normal weight", "18.5 – 24.9")
+        .field("Overweight", "25.0 – 29.9")
+        .field("Obesity", "30.0 and above")
+        .field("Your category", category(value))
+        .footer("All In One · health tools");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::action(
+            format!("bmi:back:{weight:.1}:{height:.0}"),
+            "⬅️ Back to result",
+        ),
+        Button::action("help:page:1", "ℹ️ Help"),
+    ])
+}
+
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let weight = ctx.arg_f64("weight");
@@ -58,27 +113,31 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
             .await?;
             return Ok(());
         }
-        let value = bmi(weight, height);
-        let m = height / 100.0;
-        let low = 18.5 * m * m;
-        let high = 24.9 * m * m;
-        let card = Card::new("⚖️ BMI Calculator")
-            .text(format!("Your BMI is {value:.1} — {}", category(value)))
-            .color(GREEN)
-            .field("Weight", format!("{weight:.1} kg"))
-            .field("Height", format!("{height:.0} cm"))
-            .field("BMI", format!("{value:.1}"))
-            .field("Category", category(value))
-            .field("Healthy range", format!("{low:.1} – {high:.1} kg"))
-            .footer("All In One · health tools");
-        ctx.reply(
-            MessagePayload::new()
-                .card(card)
-                .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
-        )
-        .await?;
+        ctx.reply(payload(weight, height)).await?;
         Ok(())
     })
+}
+
+pub async fn on_component(ctx: Ctx) -> Result<()> {
+    let parts: Vec<&str> = ctx.interaction.name.split(':').collect();
+    let weight = parts.get(2).and_then(|p| p.parse::<f64>().ok());
+    let height = parts.get(3).and_then(|p| p.parse::<f64>().ok());
+    let (Some(weight), Some(height)) = (weight, height) else {
+        return Ok(());
+    };
+    if !(20.0..=500.0).contains(&weight) || !(50.0..=300.0).contains(&height) {
+        return Ok(());
+    }
+    match parts.get(1).copied().unwrap_or("") {
+        "chart" => {
+            ctx.update(chart_payload(weight, height)).await?;
+        }
+        "back" => {
+            ctx.update(payload(weight, height)).await?;
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -92,5 +151,15 @@ mod tests {
         assert_eq!(category(22.0), "Normal weight");
         assert_eq!(category(27.0), "Overweight");
         assert_eq!(category(32.0), "Obesity");
+    }
+
+    #[test]
+    fn suggests_weight_goal() {
+        let m = 1.75;
+        let low = 18.5 * m * m;
+        let high = 24.9 * m * m;
+        assert!(healthy_delta(50.0, 16.3, low, high).starts_with("Gain"));
+        assert!(healthy_delta(90.0, 29.4, low, high).starts_with("Lose"));
+        assert!(healthy_delta(70.0, 22.9, low, high).contains("healthy range"));
     }
 }

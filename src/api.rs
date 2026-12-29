@@ -1,4 +1,4 @@
-use crate::model::{BotInfo, Message, RegisteredCommand};
+use crate::model::{BotInfo, Channel, Message, RegisteredCommand};
 use crate::ui::MessagePayload;
 use anyhow::{Context, Result, anyhow};
 use reqwest::Method;
@@ -234,6 +234,85 @@ impl Api {
         )
         .await?;
         Ok(())
+    }
+
+    pub async fn create_thread_from_message(
+        &self,
+        channel_id: &str,
+        message_id: &str,
+        name: &str,
+    ) -> Result<Channel> {
+        let body = serde_json::json!({ "name": name });
+        let value = self
+            .request(
+                Method::POST,
+                &format!("/api/v1/channels/{channel_id}/messages/{message_id}/thread"),
+                Some(&body),
+            )
+            .await?;
+        serde_json::from_value(value).context("failed to parse thread")
+    }
+
+    pub async fn list_threads(&self, channel_id: &str) -> Result<Vec<Channel>> {
+        let value = self
+            .request(
+                Method::GET,
+                &format!("/api/v1/channels/{channel_id}/threads"),
+                None,
+            )
+            .await?;
+        serde_json::from_value(value).context("failed to parse threads")
+    }
+
+    pub async fn delete_thread(&self, thread_id: &str) -> Result<()> {
+        self.request(
+            Method::DELETE,
+            &format!("/api/v1/threads/{thread_id}"),
+            None,
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn set_channel_overwrite(
+        &self,
+        channel_id: &str,
+        target: &str,
+        member: bool,
+        allow: &str,
+        deny: &str,
+    ) -> Result<()> {
+        let body = serde_json::json!({
+            "target": target,
+            "member": member,
+            "allow": allow,
+            "deny": deny,
+        });
+        self.request(
+            Method::PUT,
+            &format!("/api/v1/channels/{channel_id}/overwrites/{target}"),
+            Some(&body),
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn list_server_invites(&self, server_id: &str) -> Result<Value> {
+        self.request(
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/invites"),
+            None,
+        )
+        .await
+    }
+
+    pub async fn create_server_invite(&self, server_id: &str) -> Result<Value> {
+        self.request(
+            Method::POST,
+            &format!("/api/v1/servers/{server_id}/invites"),
+            Some(&serde_json::json!({})),
+        )
+        .await
     }
 
     pub async fn respond_interaction(

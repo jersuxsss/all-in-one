@@ -4,6 +4,7 @@ use crate::image::{LeaderboardEntry, render_leaderboard};
 use crate::model::{Button, Card, CommandOptionDef, Menu};
 use crate::ui::{AMBER, BLUE, BRAND, GREEN, MessagePayload, PURPLE, TEAL};
 use anyhow::Result;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
@@ -79,6 +80,7 @@ fn board_buttons(board: &str) -> Vec<Button> {
     vec![
         Button::action("leaderboard:trivia", "🧠 Trivia"),
         Button::action("leaderboard:rps", "✊ RPS"),
+        Button::action("leaderboard:random", "🎲 Random"),
         Button::action(format!("leaderboard:image:{board}"), "🖼️ Image"),
         Button::action("help:page:2", "ℹ️ Help"),
     ]
@@ -106,8 +108,14 @@ async fn build_payload(ctx: &Ctx, board: &str) -> MessagePayload {
             card = card.field("No players yet", "Be the first with /rps!");
         }
         for (i, stats) in top.iter().enumerate() {
+            let medal = match i {
+                0 => "🥇",
+                1 => "🥈",
+                2 => "🥉",
+                _ => "",
+            };
             card = card.field(
-                format!("{}. {}", i + 1, stats.username),
+                format!("{}{}. {}", medal, i + 1, stats.username),
                 format!(
                     "{}W · {}L · {}T · {}% win rate",
                     stats.wins,
@@ -117,7 +125,15 @@ async fn build_payload(ctx: &Ctx, board: &str) -> MessagePayload {
                 ),
             );
         }
-        card = card.footer("All In One · leaderboard");
+        let rank = top
+            .iter()
+            .position(|s| s.user_id == ctx.user.id)
+            .map(|i| format!("#{} · {} wins", i + 1, top[i].wins))
+            .unwrap_or_else(|| "Not in the top 10 yet".to_string());
+        card = card
+            .field("Your rank", rank)
+            .field("Players listed", top.len().to_string())
+            .footer("All In One · leaderboard");
         return MessagePayload::new().card(card).buttons(buttons).menu(menu);
     }
     if board == "trivia" {
@@ -129,20 +145,34 @@ async fn build_payload(ctx: &Ctx, board: &str) -> MessagePayload {
             card = card.field("No players yet", "Be the first with /trivia!");
         }
         for (i, score) in top.iter().enumerate() {
+            let medal = match i {
+                0 => "🥇",
+                1 => "🥈",
+                2 => "🥉",
+                _ => "",
+            };
             let accuracy = if score.total_asked > 0 {
                 (score.total_correct * 100) / score.total_asked
             } else {
                 0
             };
             card = card.field(
-                format!("{}. {}", i + 1, score.username),
+                format!("{}{}. {}", medal, i + 1, score.username),
                 format!(
                     "Best score {} · Best streak {} · {} game(s) · {}% accuracy",
                     score.best_score, score.best_streak, score.games_played, accuracy
                 ),
             );
         }
-        card = card.footer("All In One · leaderboard");
+        let rank = top
+            .iter()
+            .position(|s| s.user_id == ctx.user.id)
+            .map(|i| format!("#{} · best score {}", i + 1, top[i].best_score))
+            .unwrap_or_else(|| "Not in the top 10 yet".to_string());
+        card = card
+            .field("Your rank", rank)
+            .field("Players listed", top.len().to_string())
+            .footer("All In One · leaderboard");
         return MessagePayload::new().card(card).buttons(buttons).menu(menu);
     }
     let top = ctx.bot.db.top_game(board, 10).await.unwrap_or_default();
@@ -153,8 +183,14 @@ async fn build_payload(ctx: &Ctx, board: &str) -> MessagePayload {
         card = card.field("No players yet", format!("Be the first with /{board}!"));
     }
     for (i, stats) in top.iter().enumerate() {
+        let medal = match i {
+            0 => "🥇",
+            1 => "🥈",
+            2 => "🥉",
+            _ => "",
+        };
         card = card.field(
-            format!("{}. {}", i + 1, stats.username),
+            format!("{}{}. {}", medal, i + 1, stats.username),
             format!(
                 "{}W · {}L · {}T · {}% win rate",
                 stats.wins,
@@ -164,7 +200,15 @@ async fn build_payload(ctx: &Ctx, board: &str) -> MessagePayload {
             ),
         );
     }
-    card = card.footer("All In One · leaderboard");
+    let rank = top
+        .iter()
+        .position(|s| s.user_id == ctx.user.id)
+        .map(|i| format!("#{} · {} wins", i + 1, top[i].wins))
+        .unwrap_or_else(|| "Not in the top 10 yet".to_string());
+    card = card
+        .field("Your rank", rank)
+        .field("Players listed", top.len().to_string())
+        .footer("All In One · leaderboard");
     MessagePayload::new().card(card).buttons(buttons).menu(menu)
 }
 
@@ -272,6 +316,13 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
         }
         "rps" => {
             ctx.update(build_payload(&ctx, "rps").await).await?;
+        }
+        "random" => {
+            let board = {
+                let mut rng = rand::rng();
+                BOARDS[rng.random_range(0..BOARDS.len())].0
+            };
+            ctx.update(build_payload(&ctx, board).await).await?;
         }
         "image" => {
             let board = parts.get(2).copied().unwrap_or("trivia");

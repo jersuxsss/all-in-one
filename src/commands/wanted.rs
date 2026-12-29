@@ -4,10 +4,20 @@ use crate::image::render_wanted;
 use crate::model::{Button, Card, CommandOptionDef, User};
 use crate::ui::{AMBER, MessagePayload, error_card};
 use anyhow::Result;
+use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
 
 const DEFAULT_REWARD: &str = "$1,000,000";
+const RANDOM_REWARDS: &[&str] = &[
+    "$1,000,000",
+    "$500,000",
+    "$10,000",
+    "1,000,000 coins",
+    "A lifetime supply of pizza",
+    "3 wishes",
+    "$10 and a high five",
+];
 
 pub fn spec() -> CommandSpec {
     CommandSpec {
@@ -56,18 +66,23 @@ async fn build(ctx: &Ctx, target_id: &str, reward: &str) -> Option<(MessagePaylo
         reward.trim().to_string()
     };
     let png = render_wanted(&name, &handle, &reward);
-    let card = Card::new(format!("🤠 Wanted Poster · {name}"))
+    let mut card = Card::new(format!("🤠 Wanted Poster · {name}"))
         .text(format!("A wanted poster for {name}."))
         .color(AMBER)
         .field("Name", name)
         .field("Handle", format!("@{handle}"))
         .field("Reward", reward.clone())
-        .footer("All In One · wanted posters");
+        .field("Wanted by", "All In One");
+    if let Some(server) = &ctx.server {
+        card = card.field("Server", server.name.clone());
+    }
+    card = card.footer("All In One · wanted posters");
     let payload = MessagePayload::new().card(card).buttons(vec![
         Button::action(
             format!("wanted:refresh:{target_id}:{reward}"),
             "🔄 New poster",
         ),
+        Button::action(format!("wanted:random:{target_id}"), "🎲 Random reward"),
         Button::action("help:page:3", "ℹ️ Help"),
     ]);
     Some((payload, png))
@@ -107,20 +122,28 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {
     let parts: Vec<&str> = ctx.interaction.name.splitn(4, ':').collect();
-    if parts.get(1).copied() == Some("refresh") {
-        let target = parts.get(2).copied().unwrap_or(&ctx.user.id).to_string();
-        let reward = parts.get(3).copied().unwrap_or(DEFAULT_REWARD).to_string();
-        match build(&ctx, &target, &reward).await {
-            Some((payload, png)) => {
-                ctx.update_with_image(payload, "wanted.png", png).await?;
-            }
-            None => {
-                ctx.reply_private(MessagePayload::new().card(error_card(
-                    "User not found",
-                    "I couldn't find that person in this server.",
-                )))
-                .await?;
-            }
+    let action = parts.get(1).copied().unwrap_or("");
+    if action != "refresh" && action != "random" {
+        return Ok(());
+    }
+    let target = parts.get(2).copied().unwrap_or(&ctx.user.id).to_string();
+    let reward = if action == "random" {
+        let mut rng = rand::rng();
+        let idx = rng.random_range(0..RANDOM_REWARDS.len());
+        RANDOM_REWARDS[idx].to_string()
+    } else {
+        parts.get(3).copied().unwrap_or(DEFAULT_REWARD).to_string()
+    };
+    match build(&ctx, &target, &reward).await {
+        Some((payload, png)) => {
+            ctx.update_with_image(payload, "wanted.png", png).await?;
+        }
+        None => {
+            ctx.reply_private(MessagePayload::new().card(error_card(
+                "User not found",
+                "I couldn't find that person in this server.",
+            )))
+            .await?;
         }
     }
     Ok(())

@@ -163,6 +163,7 @@ async fn build(ctx: &Ctx, target_id: &str) -> Option<(MessagePayload, Vec<u8>)> 
         .footer("All In One · profile cards");
     let payload = MessagePayload::new().card(card).buttons(vec![
         Button::action(format!("card:refresh:{target_id}"), "🔄 New card"),
+        Button::action(format!("userinfo:refresh:{target_id}"), "👤 User info"),
         Button::action("help:page:0", "ℹ️ Help"),
     ]);
     Some((payload, png))

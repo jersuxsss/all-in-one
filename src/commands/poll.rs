@@ -1,7 +1,7 @@
 use crate::bot::Bot;
 use crate::commands::{Category, CommandSpec};
 use crate::ctx::Ctx;
-use crate::model::{Button, Card, CommandOptionDef};
+use crate::model::{Button, Card, CommandOptionDef, Menu};
 use crate::store::Poll;
 use crate::ui::{BRAND, GREEN, MessagePayload, error_card};
 use crate::util::{plural, short_id, truncate};
@@ -126,8 +126,30 @@ async fn poll_payload(poll: &Poll, bot: &Bot) -> MessagePayload {
             "Vote below — results update live."
         })
         .color(if poll.closed { GREEN } else { BRAND });
+    let mut counts = vec![0usize; poll.options.len()];
+    for option_idx in poll.votes.values() {
+        if let Some(count) = counts.get_mut(*option_idx) {
+            *count += 1;
+        }
+    }
+    let leading = counts
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, count)| **count)
+        .filter(|(_, count)| **count > 0)
+        .map(|(i, count)| {
+            format!(
+                "{} · {} {}",
+                truncate(&poll.options[i], 50),
+                count,
+                plural(*count, "vote", "votes")
+            )
+        });
+    if let Some(leading) = &leading {
+        card = card.field(if poll.closed { "Winner" } else { "Leading" }, leading);
+    }
     for (i, option) in poll.options.iter().enumerate() {
-        let count = poll.votes.values().filter(|v| **v == i).count();
+        let count = counts[i];
         let pct = (count * 100).checked_div(total).unwrap_or(0);
         let voters: Vec<String> = poll
             .votes
@@ -141,33 +163,40 @@ async fn poll_payload(poll: &Poll, bot: &Bot) -> MessagePayload {
         }
         card = card.field(format!("{}. {}", i + 1, truncate(option, 40)), value);
     }
-    card = card.footer(format!(
-        "Poll #{} · {} {} · {}",
-        poll.id,
-        total,
-        plural(total, "vote", "votes"),
-        if poll.closed {
-            "Closed"
-        } else {
-            "Click an option to vote"
-        }
-    ));
+    card = card
+        .field("Total votes", total.to_string())
+        .field("Options", poll.options.len().to_string())
+        .footer(format!(
+            "Poll #{} · {} {} · {}",
+            poll.id,
+            total,
+            plural(total, "vote", "votes"),
+            if poll.closed {
+                "Closed"
+            } else {
+                "Click an option to vote"
+            }
+        ));
     let mut payload = MessagePayload::new().card(card);
     if !poll.closed {
-        let mut buttons: Vec<Button> = poll
-            .options
-            .iter()
-            .enumerate()
-            .map(|(i, option)| {
+        let mut buttons: Vec<Button> = Vec::new();
+        if poll.options.len() <= 6 {
+            for (i, option) in poll.options.iter().enumerate() {
                 let id = format!("poll:vote:{}:{}", poll.id, i);
                 let label = truncate(option, 40);
                 if i == 0 {
-                    Button::primary(id, label)
+                    buttons.push(Button::primary(id, label));
                 } else {
-                    Button::action(id, label)
+                    buttons.push(Button::action(id, label));
                 }
-            })
-            .collect();
+            }
+        } else {
+            let mut menu = Menu::new(format!("poll:pick:{}", poll.id), "Choose an option to vote");
+            for (i, option) in poll.options.iter().enumerate() {
+                menu = menu.choice(i.to_string(), truncate(option, 80));
+            }
+            payload = payload.menu(menu);
+        }
         buttons.push(Button::action(
             format!("poll:end:{}", poll.id),
             "🔒 End poll",
@@ -188,6 +217,34 @@ async fn poll_payload(poll: &Poll, bot: &Bot) -> MessagePayload {
     payload
 }
 
+async fn handle_vote(ctx: &Ctx, poll_id: &str, idx: usize) -> Result<()> {
+    let Some(mut poll) = ctx.bot.db.get_poll(poll_id).await? else {
+        ctx.reply_private(
+            MessagePayload::new().card(error_card("Poll not found", "This poll no longer exists.")),
+        )
+        .await?;
+        return Ok(());
+    };
+    if poll.closed {
+        ctx.reply_private(MessagePayload::new().card(error_card(
+            "This poll has ended",
+            "Ask the creator to start a new one.",
+        )))
+        .await?;
+        return Ok(());
+    }
+    if idx >= poll.options.len() {
+        return Ok(());
+    }
+    poll.votes.insert(ctx.user.id.clone(), idx);
+    poll.voter_names
+        .insert(ctx.user.id.clone(), ctx.user.handle());
+    ctx.bot.db.update_poll(&poll).await?;
+    let payload = poll_payload(&poll, &ctx.bot).await;
+    ctx.update(payload).await?;
+    Ok(())
+}
+
 pub async fn on_component(ctx: Ctx) -> Result<()> {
     let parts: Vec<&str> = ctx.interaction.name.split(':').collect();
     let action = parts.get(1).copied().unwrap_or("");
@@ -198,31 +255,14 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
                 Some(idx) => idx,
                 None => return Ok(()),
             };
-            let Some(mut poll) = ctx.bot.db.get_poll(poll_id).await? else {
-                ctx.reply_private(
-                    MessagePayload::new()
-                        .card(error_card("Poll not found", "This poll no longer exists.")),
-                )
-                .await?;
-                return Ok(());
+            handle_vote(&ctx, poll_id, idx).await?;
+        }
+        "pick" => {
+            let idx: usize = match ctx.values.first().and_then(|v| v.parse().ok()) {
+                Some(idx) => idx,
+                None => return Ok(()),
             };
-            if poll.closed {
-                ctx.reply_private(MessagePayload::new().card(error_card(
-                    "This poll has ended",
-                    "Ask the creator to start a new one.",
-                )))
-                .await?;
-                return Ok(());
-            }
-            if idx >= poll.options.len() {
-                return Ok(());
-            }
-            poll.votes.insert(ctx.user.id.clone(), idx);
-            poll.voter_names
-                .insert(ctx.user.id.clone(), ctx.user.handle());
-            ctx.bot.db.update_poll(&poll).await?;
-            let payload = poll_payload(&poll, &ctx.bot).await;
-            ctx.update(payload).await?;
+            handle_vote(&ctx, poll_id, idx).await?;
         }
         "end" => {
             let Some(mut poll) = ctx.bot.db.get_poll(poll_id).await? else {

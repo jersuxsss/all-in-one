@@ -11,12 +11,16 @@ pub fn spec() -> CommandSpec {
     CommandSpec {
         name: "members",
         about: "List server members by presence, with filters",
-        usage: "/members [filter:<all|online|bots|humans>]",
+        usage: "/members [filter:<all|online|offline|bots|humans>]",
         example: "/members filter:online",
         category: Category::Core,
         options: vec![
-            CommandOptionDef::text("filter", "Filter: all, online, bots or humans", false)
-                .with_choices(&["all", "online", "bots", "humans"]),
+            CommandOptionDef::text(
+                "filter",
+                "Filter: all, online, offline, bots or humans",
+                false,
+            )
+            .with_choices(&["all", "online", "offline", "bots", "humans"]),
         ],
         handler,
     }
@@ -51,7 +55,7 @@ fn build_payload(ctx: &Ctx, filter: &str) -> MessagePayload {
         ));
     };
     let filter = match filter {
-        "online" | "bots" | "humans" => filter,
+        "online" | "offline" | "bots" | "humans" => filter,
         _ => "all",
     };
     let mut members: Vec<_> = server
@@ -59,6 +63,7 @@ fn build_payload(ctx: &Ctx, filter: &str) -> MessagePayload {
         .iter()
         .filter(|m| match filter {
             "online" => matches!(m.presence.as_str(), "online" | "idle" | "dnd"),
+            "offline" => !matches!(m.presence.as_str(), "online" | "idle" | "dnd"),
             "bots" => m.user.bot,
             "humans" => !m.user.bot,
             _ => true,
@@ -122,6 +127,11 @@ fn build_payload(ctx: &Ctx, filter: &str) -> MessagePayload {
     }
     card = card.footer("All In One · members");
     MessagePayload::new().card(card).buttons(vec![
+        Button::action("members:refresh:all", "All"),
+        Button::action("members:refresh:online", "🟢 Online"),
+        Button::action("members:refresh:offline", "⚫ Offline"),
+        Button::action("members:refresh:bots", "🤖 Bots"),
+        Button::action("members:refresh:humans", "👤 Humans"),
         Button::action(format!("members:refresh:{filter}"), "🔄 Refresh"),
         Button::action("help:page:0", "ℹ️ Help"),
     ])

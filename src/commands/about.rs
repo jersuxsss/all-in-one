@@ -23,6 +23,8 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let uptime = ctx.bot.started_at.elapsed().as_secs() as i64;
         let servers = ctx.bot.servers.read().await.len();
+        let support_url = ctx.bot.support_url().await;
+        let github = ctx.bot.config.github_url.clone();
         let card = Card::new("✨ About All In One")
             .text("All In One is your all-in-one companion for Matador: server insights, profiles, calculators, converters, games, live polls, reminders, notes, images and live lookups — everything you need in one polished bot.")
             .color(BRAND)
@@ -30,11 +32,17 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
             .field("Commands", all().len().to_string())
             .field("Uptime", format_duration(uptime))
             .field("Servers", servers.to_string())
+            .field("Support server", &support_url)
+            .field("GitHub", &github)
+            .field("License", "MIT")
+            .field("Author", "Iker (jersuxs)")
             .field("Invite", ctx.bot.invite_url())
             .footer("All In One · made for Matador");
         ctx.reply(MessagePayload::new().card(card).buttons(vec![
             Button::action("help:page:0", "📚 Help"),
             Button::link("➕ Invite All In One", ctx.bot.invite_url()),
+            Button::link("🆘 Support server", &support_url),
+            Button::link("⭐ GitHub", &github),
         ]))
         .await?;
         Ok(())

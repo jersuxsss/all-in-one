@@ -77,19 +77,27 @@ pub fn spec() -> CommandSpec {
     CommandSpec {
         name: "lorem",
         about: "Generate classic lorem ipsum filler text",
-        usage: "/lorem [paragraphs:<1-5>]",
-        example: "/lorem paragraphs:2",
+        usage: "/lorem [paragraphs:<1-5>] [sentences:<1-10>]",
+        example: "/lorem paragraphs:2 sentences:4",
         category: Category::Text,
-        options: vec![CommandOptionDef::number(
-            "paragraphs",
-            "How many paragraphs (1-5, default 1)",
-            false,
-        )],
+        options: vec![
+            CommandOptionDef::number("paragraphs", "How many paragraphs (1-5, default 1)", false),
+            CommandOptionDef::number(
+                "sentences",
+                "Sentences per paragraph (1-10, default random 3-5)",
+                false,
+            ),
+        ],
         handler,
     }
 }
 
+#[cfg(test)]
 pub fn generate(paragraphs: usize) -> Vec<String> {
+    generate_with(paragraphs, None)
+}
+
+pub fn generate_with(paragraphs: usize, sentences_per_paragraph: Option<usize>) -> Vec<String> {
     let mut rng = rand::rng();
     let mut out = Vec::new();
     for p in 0..paragraphs {
@@ -97,7 +105,9 @@ pub fn generate(paragraphs: usize) -> Vec<String> {
         if p == 0 {
             sentences.push("Lorem ipsum dolor sit amet, consectetur adipiscing elit.".to_string());
         }
-        let count = rng.random_range(3..=5);
+        let count = sentences_per_paragraph
+            .map(|n| n.clamp(1, 10))
+            .unwrap_or_else(|| rng.random_range(3..=5));
         for _ in 0..count {
             let len = rng.random_range(8..=14);
             let mut sentence = String::new();
@@ -122,22 +132,40 @@ pub fn generate(paragraphs: usize) -> Vec<String> {
     out
 }
 
-fn payload(paragraphs: usize) -> MessagePayload {
+fn payload(paragraphs: usize, sentences: Option<usize>) -> MessagePayload {
     let paragraphs = paragraphs.clamp(1, 5);
-    let texts = generate(paragraphs);
+    let sentences = sentences.map(|n| n.clamp(1, 10));
+    let texts = generate_with(paragraphs, sentences);
+    let words: usize = texts.iter().map(|p| p.split_whitespace().count()).sum();
+    let chars: usize = texts.iter().map(|p| p.chars().count()).sum();
     let mut card = Card::new("📜 Lorem Ipsum")
         .text(format!(
             "{} paragraph{} of classic filler text.",
             paragraphs,
             if paragraphs == 1 { "" } else { "s" }
         ))
-        .color(PURPLE);
+        .color(PURPLE)
+        .field("Paragraphs", paragraphs.to_string())
+        .field(
+            "Sentences per paragraph",
+            sentences
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| "Random (3-5)".to_string()),
+        )
+        .field("Words", words.to_string())
+        .field("Characters", chars.to_string());
     for (i, text) in texts.iter().enumerate() {
         card = card.field(format!("Paragraph {}", i + 1), text);
     }
     card = card.footer("All In One · lorem ipsum");
+    let sentences_arg = sentences
+        .map(|n| n.to_string())
+        .unwrap_or_else(|| "auto".to_string());
     MessagePayload::new().card(card).buttons(vec![
-        Button::primary(format!("lorem:again:{paragraphs}"), "🔁 More lorem"),
+        Button::primary(
+            format!("lorem:again:{paragraphs}:{sentences_arg}"),
+            "🔁 More lorem",
+        ),
         Button::action("help:page:5", "ℹ️ Help"),
     ])
 }
@@ -145,7 +173,8 @@ fn payload(paragraphs: usize) -> MessagePayload {
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let paragraphs = ctx.arg_i64("paragraphs").unwrap_or(1).clamp(1, 5) as usize;
-        ctx.reply(payload(paragraphs)).await?;
+        let sentences = ctx.arg_i64("sentences").map(|n| n.clamp(1, 10) as usize);
+        ctx.reply(payload(paragraphs, sentences)).await?;
         Ok(())
     })
 }
@@ -157,7 +186,8 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             .get(2)
             .and_then(|p| p.parse::<usize>().ok())
             .unwrap_or(1);
-        ctx.update(payload(paragraphs)).await?;
+        let sentences = parts.get(3).and_then(|p| p.parse::<usize>().ok());
+        ctx.update(payload(paragraphs, sentences)).await?;
     }
     Ok(())
 }

@@ -63,12 +63,25 @@ fn pick_payload(stats: Option<&RpsStats>) -> MessagePayload {
         .text("Pick your move and see if you can beat All In One.")
         .color(BRAND)
         .field("Your record", record_text(stats))
+        .field(
+            "Games played",
+            stats.map(|s| s.played()).unwrap_or(0).to_string(),
+        )
+        .field(
+            "Win rate",
+            format!("{}%", stats.map(|s| s.win_rate()).unwrap_or(0)),
+        )
+        .field(
+            "Rules",
+            "Rock beats Scissors · Scissors beats Paper · Paper beats Rock",
+        )
         .footer("All In One · rock paper scissors");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary("rps:play:rock", "🪨 Rock"),
         Button::action("rps:play:paper", "📄 Paper"),
         Button::action("rps:play:scissors", "✂️ Scissors"),
         Button::action("rps:top", "🏆 Leaderboard"),
+        Button::action("help:page:2", "ℹ️ Help"),
     ])
 }
 
@@ -109,6 +122,8 @@ fn result_payload(player: &str, bot: &str, outcome: &str, stats: &RpsStats) -> M
         .field("All In One", format!("{} {}", emoji(bot), label(bot)))
         .field("Result", title)
         .field("Your record", record_text(Some(stats)))
+        .field("Games played", stats.played().to_string())
+        .field("Win rate", format!("{}%", stats.win_rate()))
         .footer("All In One · rock paper scissors");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary("rps:again", "🔁 Play again"),
@@ -119,15 +134,23 @@ fn result_payload(player: &str, bot: &str, outcome: &str, stats: &RpsStats) -> M
 
 async fn top_payload(ctx: &Ctx) -> MessagePayload {
     let top = ctx.bot.db.top_rps(10).await.unwrap_or_default();
+    let mine = ctx.bot.db.get_rps(&ctx.user.id).await.ok().flatten();
     let mut card = Card::new("🏆 RPS Leaderboard")
         .text("Top players by wins.")
-        .color(AMBER);
+        .color(AMBER)
+        .field("Your record", record_text(mine.as_ref()));
     if top.is_empty() {
         card = card.field("No players yet", "Be the first with /rps!");
     }
     for (i, stats) in top.iter().enumerate() {
+        let medal = match i {
+            0 => "🥇",
+            1 => "🥈",
+            2 => "🥉",
+            _ => "",
+        };
         card = card.field(
-            format!("{}. {}", i + 1, stats.username),
+            format!("{}{}. {}", medal, i + 1, stats.username),
             format!(
                 "{}W · {}L · {}T · {}% win rate",
                 stats.wins,
@@ -137,9 +160,12 @@ async fn top_payload(ctx: &Ctx) -> MessagePayload {
             ),
         );
     }
-    card = card.footer("All In One · rock paper scissors");
+    card = card
+        .field("Players", top.len().to_string())
+        .footer("All In One · rock paper scissors");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary("rps:again", "✊ Play RPS"),
+        Button::action("rps:top", "🔄 Refresh"),
         Button::action("help:page:2", "ℹ️ Help"),
     ])
 }

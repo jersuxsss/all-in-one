@@ -5,7 +5,7 @@
 <h1 align="center">All In One</h1>
 
 <p align="center">
-  <strong>70 commands. One fast, self-contained bot for <a href="https://matador.chat">Matador</a>.</strong><br>
+  <strong>71 commands. One fast, self-contained bot for <a href="https://matador.chat">Matador</a>.</strong><br>
   Server insights, profiles, calculators, games, polls, reminders, notes, live lookups and generated images — all in one place.
 </p>
 
@@ -15,8 +15,8 @@
   <a href="https://matador.chat/servers/invites/q3qVMxRzyG"><img src="https://img.shields.io/badge/Matador-Support%20server-fc2673.svg" alt="Support server"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/rust-1.94%2B-orange.svg?logo=rust&logoColor=white" alt="Rust 1.94+">
-  <img src="https://img.shields.io/badge/commands-70-ff69b4.svg" alt="70 commands">
-  <img src="https://img.shields.io/badge/tests-62%20passing-brightgreen.svg" alt="62 tests passing">
+  <img src="https://img.shields.io/badge/commands-71-ff69b4.svg" alt="71 commands">
+  <img src="https://img.shields.io/badge/tests-72%20passing-brightgreen.svg" alt="72 tests passing">
 </p>
 
 ---
@@ -109,6 +109,7 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
 
 ## Highlights
 
+- **Support everywhere** — every command response includes a support-server link, and `/support` adds GitHub, help and ticket shortcuts. In the support server, the ticket button opens a private thread for the Support Team.
 - **Interactive messages** — buttons, menus, cards and forms with in-place updates (`update: true`).
 - **Generated images** — a native Rust canvas (`image`, `imageproc`, `ab_glyph`, `qrcode`) draws gradient backgrounds, glows, rounded cards, antialiased text and shapes, then uploads PNGs to Matador and attaches them to messages. Used by `/card`, `/qr`, `/ship`, `/quote`, `/leaderboard`, `/color`, `/wanted` and `/achievement`.
 - **Button games with persistent stats** — hangman, tic-tac-toe (minimax bot), blackjack, number guessing, slots and Would You Rather, with sessions and win/loss records stored in SQLite.
@@ -126,10 +127,11 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/help` | Interactive help center with 5 pages, a command menu, command details and a feedback form | `/help` |
+| `/help` | Interactive help center with 7 pages, a command menu, command details and a feedback form | `/help` |
 | `/ping` | API latency, connection health, reconnects, uptime and usage counters | `/ping` |
-| `/about` | Version, uptime, command count and invite link | `/about` |
-| `/invite` | Invite link card to add All In One to a server | `/invite` |
+| `/about` | Version, uptime, command count, support server and GitHub links | `/about` |
+| `/invite` | Invite link card to add All In One to a server, with support links | `/invite` |
+| `/support` | Support server, GitHub, help links and a ticket button inside the support server | `/support` |
 | `/stats` | Live usage statistics, game totals and top commands | `/stats` |
 | `/serverinfo` | Rich server overview: owner, members, presence breakdown, channels, roles and more | `/serverinfo` |
 | `/userinfo` | Rich profile card with roles, badges and All In One stats | `/userinfo person:@jersuxs` |
@@ -141,91 +143,91 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/calc` | Math expression evaluator with functions and constants (`fact()`, `trunc()`, `log10()` included) | `/calc expression:sqrt(144) + 2^3` |
-| `/time` | World clock and detailed time for any IANA timezone | `/time zone:Asia/Tokyo` |
-| `/timestamp` | Convert Unix timestamps ↔ human dates, with a Now button | `/timestamp value:2027-01-01` |
-| `/convert` | Convert length, mass, temperature, speed, data, time, volume, area, pressure and energy units | `/convert value:100 from:km to:mi` |
-| `/color` | Inspect a color: HEX, RGB, HSL, complementary, luminance and contrast, plus swatch image and random colors | `/color hex:#fc2673` |
-| `/qr` | Generate a QR code image for any text or link | `/qr text:https://matador.chat label:Matador` |
-| `/base64` | Encode and decode Base64 with auto-detection | `/base64 action:encode text:Hello` |
-| `/hash` | Hash text with SHA-256, SHA-512, SHA-1 or MD5 | `/hash algorithm:sha256 text:hello` |
-| `/uuid` | Generate up to 10 UUID v4 identifiers with a reroll button | `/uuid count:3` |
-| `/password` | Generate strong passwords (private response) with a reroll button | `/password length:20 count:3` |
-| `/random` | Generate random numbers in a range with a reroll button | `/random min:1 max:100 count:5` |
-| `/bmi` | Body mass index with category and healthy weight range | `/bmi weight:70 height:175` |
-| `/age` | Exact age and countdown to the next birthday | `/age date:1995-05-10` |
-| `/zodiac` | Zodiac sign, element and traits from a birth date | `/zodiac date:1995-05-10` |
-| `/tip` | Tip and bill split calculator | `/tip bill:50 percent:10 people:2` |
-| `/moon` | Today's moon phase, illumination and next full/new moon | `/moon` |
+| `/calc` | Math expression evaluator with functions (`gcd`, `lcm`, `atan2`, `log1p`, `expm1` and more), rounded/hex/binary fields and an example button | `/calc expression:sqrt(144) + 2^3` |
+| `/time` | World clock and detailed time for any IANA timezone with UTC, day-of-year, ISO week and random zone | `/time zone:Asia/Tokyo` |
+| `/timestamp` | Convert Unix timestamps ↔ human dates with weekday, day-of-year, ISO week and random timestamp | `/timestamp value:2027-01-01` |
+| `/convert` | Convert length, mass, temperature, speed, data, time, volume, area, pressure and energy units with swap and rates | `/convert value:100 from:km to:mi` |
+| `/color` | Inspect a color: HEX, RGB, HSL, complementary, inverted, luminance, contrast, WCAG text color, swatch and random colors | `/color hex:#fc2673` |
+| `/qr` | Generate a QR code image for any text or link, with type detection and open-link button | `/qr text:https://matador.chat label:Matador` |
+| `/base64` | Encode and decode Base64 with auto-detection, lengths and a reverse button | `/base64 action:encode text:Hello` |
+| `/hash` | Hash text with SHA-256, SHA-512, SHA-1 or MD5, with hex, uppercase and Base64 output | `/hash algorithm:sha256 text:hello` |
+| `/uuid` | Generate up to 10 UUID v4 identifiers in standard, compact, braces or uppercase format | `/uuid count:3 format:upper` |
+| `/password` | Generate strong passwords (private response) with symbol toggle, alphabet size and entropy | `/password length:20 count:3 symbols:yes` |
+| `/random` | Generate random numbers in a range, with unique mode, min/max/average and a reroll button | `/random min:1 max:100 count:5 unique:yes` |
+| `/bmi` | Body mass index with BMI prime, healthy range, weight goal and a categories toggle | `/bmi weight:70 height:175` |
+| `/age` | Exact age, weeks/hours lived, zodiac sign and countdown to the next birthday | `/age date:1995-05-10` |
+| `/zodiac` | Zodiac sign, element, modality, ruling planet, compatibility, lucky color and today's sign | `/zodiac date:1995-05-10` |
+| `/tip` | Tip and bill split calculator with per-person breakdown and quick 10/15/20% buttons | `/tip bill:50 percent:10 people:2` |
+| `/moon` | Today's moon phase, illumination, moon age, next full/new/quarter dates and refresh | `/moon` |
 
 ### Interactive
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/trivia` | Trivia game with 50 questions, streaks, scores, an end button and a leaderboard | `/trivia topic:space` |
-| `/roll` | Advanced dice roller with modifiers, keep-highest/lowest and a reroll button | `/roll dice:4d6kh3` |
-| `/poll` | Live polls with clickable options, live results, refresh and an end button | `/poll question:Pizza or sushi? options:Pizza, Sushi` |
-| `/rps` | Rock Paper Scissors with buttons and persistent W/L/T stats | `/rps` |
-| `/leaderboard` | Top players for trivia, RPS and every game, with a board menu and image button | `/leaderboard board:trivia` |
-| `/countdown` | Count down to a date and time with a refresh button | `/countdown date:2027-01-01 name:New Year` |
-| `/hangman` | Hangman with a letter menu, hints, lives and persistent record | `/hangman` |
-| `/tictactoe` | Tic-Tac-Toe against an unbeatable bot with buttons and stats | `/tictactoe` |
-| `/blackjack` | Blackjack against the dealer with hit/stand buttons and stats | `/blackjack` |
-| `/guess` | Guess the secret number between 1 and 100 | `/guess number:50` |
-| `/slot` | Slot machine with a spin button and win/loss stats | `/slot` |
-| `/wouldyourather` | Vote on Would You Rather questions and see live results | `/wouldyourather` |
+| `/trivia` | Trivia game with 50 questions, streaks, accuracy, personal stats, leaderboard and help buttons | `/trivia topic:space` |
+| `/roll` | Advanced dice roller with modifiers, keep-highest/lowest, averages, simulated odds and reroll | `/roll dice:4d6kh3` |
+| `/poll` | Live polls with clickable options (or a menu for 7+ choices), leading option, live results, refresh and end | `/poll question:Pizza or sushi? options:Pizza, Sushi` |
+| `/rps` | Rock Paper Scissors with buttons, rules, win rate and persistent W/L/T stats | `/rps` |
+| `/leaderboard` | Top players for trivia, RPS and every game, with medals, your rank, random board, menu and image | `/leaderboard board:trivia` |
+| `/countdown` | Count down to a date and time with weekday, total units and a refresh button | `/countdown date:2027-01-01 name:New Year` |
+| `/hangman` | Hangman with a letter menu, hints, word length, lives and persistent record | `/hangman` |
+| `/tictactoe` | Tic-Tac-Toe against an unbeatable bot with a cell menu, move counter and stats | `/tictactoe` |
+| `/blackjack` | Blackjack against the dealer with hit/stand buttons, totals, deck count and stats | `/blackjack` |
+| `/guess` | Guess the secret number between 1 and 100 with give-up and persistent record | `/guess number:50` |
+| `/slot` | Slot machine with a spin button, payouts, odds and win/loss stats | `/slot` |
+| `/wouldyourather` | Vote on Would You Rather questions with question numbers, leading option and your vote | `/wouldyourather` |
 
 ### Quick fun
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/8ball` | Ask the Magic 8-Ball a yes/no question, with an ask-again button | `/8ball question:Should I deploy on Friday?` |
-| `/coinflip` | Flip 1–10 coins with a flip-again button | `/coinflip count:3` |
-| `/choose` | Pick one option from a comma-separated list with a pick-again button | `/choose options:Pizza, Sushi, Tacos` |
-| `/ship` | Compatibility score for two names, with a generated ship card image and reroll button | `/ship first:Iker second:Matador` |
-| `/rate` | Fun deterministic rating for anything with a rate-again button | `/rate thing:Pineapple pizza` |
-| `/joke` | Random joke with an "Another joke" button | `/joke` |
-| `/quote` | Random quote with "Another quote" and "Image" buttons | `/quote` |
-| `/fact` | Random fun fact with an "Another fact" button | `/fact` |
-| `/riddle` | Riddle with reveal and another buttons | `/riddle` |
-| `/wanted` | Generated western wanted poster image for someone | `/wanted person:@jersuxs reward:$1,000,000` |
-| `/achievement` | Generated achievement unlocked card image | `/achievement text:Sent 100 messages title:Chatterbox` |
+| `/8ball` | Ask the Magic 8-Ball a yes/no question with answer outlook and ask-again button | `/8ball question:Should I deploy on Friday?` |
+| `/coinflip` | Flip 1–10 coins with percentages, optional heads/tails call and flip-again | `/coinflip count:3 call:heads` |
+| `/choose` | Pick one option from a comma-separated list with runner-up, odds and pick-again | `/choose options:Pizza, Sushi, Tacos` |
+| `/ship` | Compatibility score with meter, vibe, ship name, generated image and reroll | `/ship first:Iker second:Matador` |
+| `/rate` | Fun deterministic rating with stars and review, plus rate-again | `/rate thing:Pineapple pizza` |
+| `/joke` | Random joke with setup, punchline, joke number and "Another joke" | `/joke` |
+| `/quote` | Random quote with quote number, image button and quote of the day | `/quote` |
+| `/fact` | Random fun fact with fact number and fact of the day | `/fact` |
+| `/riddle` | Riddle with a hint button, reveal, another and riddle number | `/riddle` |
+| `/wanted` | Generated western wanted poster with server info and random reward button | `/wanted person:@jersuxs reward:$1,000,000` |
+| `/achievement` | Generated achievement unlocked card with tier, rarity and points | `/achievement text:Sent 100 messages title:Chatterbox` |
 
 ### Productivity
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/remind` | Persistent reminders with snooze 10m/1h and cancel buttons | `/remind when:10m what:Check the oven` |
-| `/reminders` | List your pending reminders and cancel them | `/reminders` |
-| `/todo` | Personal to-do list with one-click done/remove buttons and an add-item form | `/todo action:add text:Buy milk` |
-| `/note` | Personal notes with view/delete buttons and a new-note form | `/note action:add title:Deploy body:Run tests, tag, push` |
+| `/remind` | Persistent reminders with snooze 10m/1h, cancel and help buttons | `/remind when:10m what:Check the oven` |
+| `/reminders` | List pending reminders with next-up summary, cancel, refresh and help | `/reminders` |
+| `/todo` | Personal to-do list with completion stats, quick done/remove buttons and an add-item form | `/todo action:add text:Buy milk` |
+| `/note` | Personal notes with word/character counts, view/delete buttons, refresh and a new-note form | `/note action:add title:Deploy body:Run tests, tag, push` |
 
 ### Text & language
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/morse` | Encode and decode Morse code with auto-detection | `/morse action:encode text:SOS` |
-| `/roman` | Convert numbers ↔ Roman numerals with auto-detection | `/roman action:to-roman value:2026` |
-| `/binary` | Encode text to binary or decode binary back to text | `/binary text:Hello action:encode` |
-| `/caesar` | Caesar cipher encode and decode with a custom shift | `/caesar text:Hello action:encode shift:3` |
-| `/mock` | SpongeBob-style mocking text | `/mock text:This is totally fine` |
-| `/vaporwave` | Fullwidth vaporwave text | `/vaporwave text:Good vibes` |
-| `/lorem` | Lorem ipsum generator with 1–5 paragraphs | `/lorem paragraphs:2` |
+| `/morse` | Encode and decode Morse code with auto-detection, lengths and a reverse-result button | `/morse action:encode text:SOS` |
+| `/roman` | Convert numbers ↔ Roman numerals with auto-detection, lengths and convert-back | `/roman action:to-roman value:2026` |
+| `/binary` | Encode text to binary or decode back, with byte counts and reverse-result button | `/binary text:Hello action:encode` |
+| `/caesar` | Caesar cipher encode/decode with custom shift, effective shift, letter counts and reverse | `/caesar text:Hello action:encode shift:3` |
+| `/mock` | SpongeBob-style mocking text with start case option and letter counts | `/mock text:This is totally fine start:upper` |
+| `/vaporwave` | Fullwidth vaporwave encode and decode with auto-detection | `/vaporwave text:Good vibes` |
+| `/lorem` | Lorem ipsum generator with 1–5 paragraphs, sentences control and word/character counts | `/lorem paragraphs:2 sentences:4` |
 
 ### Lookups
 
 | Command | What it does | Example |
 | --- | --- | --- |
-| `/weather` | Current weather, sunrise/sunset and 3-day forecast via Open-Meteo, with refresh | `/weather city:Madrid` |
-| `/wiki` | Wikipedia summary with a link, random article and refresh buttons | `/wiki query:Rust (programming language)` |
-| `/define` | Dictionary definition, pronunciation, example and synonyms, plus random words | `/define word:serendipity` |
-| `/currency` | Live currency conversion via Frankfurter | `/currency from:USD to:EUR amount:100` |
-| `/crypto` | Live crypto prices, 24h change and market cap via CoinGecko | `/crypto coin:bitcoin currency:usd` |
-| `/country` | Country capital, currency, dial code and population | `/country name:Spain` |
-| `/github` | GitHub user or repository lookup | `/github query:rust-lang/rust` |
-| `/recipe` | Recipe search with ingredients and instructions via TheMealDB | `/recipe query:pasta` |
-| `/earthquake` | Strongest recent earthquakes from USGS | `/earthquake period:day` |
-| `/ip` | IP address location, ISP and network details | `/ip address:8.8.8.8` |
+| `/weather` | Current weather in °C/°F, feels like, humidity, wind, pressure, coordinates, sunrise/sunset and 3-day forecast | `/weather city:Madrid` |
+| `/wiki` | Wikipedia summary with type, length, reading time, link, random article and refresh buttons | `/wiki query:Rust (programming language)` |
+| `/define` | Dictionary definition, pronunciation, example, synonyms, antonyms, meanings and audio link | `/define word:serendipity` |
+| `/currency` | Live currency conversion via Frankfurter with inverse rate, swap and refresh | `/currency from:USD to:EUR amount:100` |
+| `/crypto` | Live crypto prices, 24h direction/change, market cap, update time and refresh | `/crypto coin:bitcoin currency:usd` |
+| `/country` | Country flag, capital, currency, dial code, ISO codes, population and refresh | `/country name:Spain` |
+| `/github` | GitHub user or repository lookup with topics, watchers, account details and refresh | `/github query:rust-lang/rust` |
+| `/recipe` | Recipe search with ingredients, instructions, video link, random recipe and refresh | `/recipe query:pasta` |
+| `/earthquake` | Strongest recent earthquakes from USGS with day/week toggle, tsunami alerts and average depth | `/earthquake period:day` |
+| `/ip` | IP address location, region, city, postal code, ISP, network details and map link | `/ip address:8.8.8.8` |
 
 ## Getting started
 
@@ -260,7 +262,7 @@ On startup the bot:
 
 1. Authenticates with `GET /api/v1/bot`.
 2. Opens (or creates) the SQLite database at `data/allinone.db` and migrates any legacy `data/store.json`.
-3. Registers its 70 commands with `PUT /api/v1/apps/{app}/commands`.
+3. Registers its 71 commands with `PUT /api/v1/apps/{app}/commands`.
 4. Opens the gateway WebSocket at `/api/v1/gateway` and waits for `READY`.
 5. Starts the reminder scheduler.
 
@@ -562,10 +564,16 @@ Contributions are welcome! Read [CONTRIBUTING.md](CONTRIBUTING.md) for the devel
 
 Join the [All In One Support server](https://matador.chat/servers/invites/q3qVMxRzyG) on Matador to get help, report bugs, suggest commands and follow updates.
 
+- Run **`/support`** in any server for the support server invite, GitHub link, help center and a ticket shortcut inside the support server.
+- Every command response includes a **🆘 Support** link button, so help is always one click away.
+- Inside the support server, press **🎫 Open a ticket** in **#support** to create a private thread with the Support Team. The creator and Support Team can close it with the **🔒 Close ticket** button.
 - **#support** — ask questions and get help with the bot.
 - **#bug-reports** — report reproducible issues with the command, expected result and what happened.
 - **#suggestions** — share ideas for new commands and features.
-- **#announcements** — news and updates about All In One.
+- **#announcements** and **#changelog** — news, releases and status updates.
+- **#faq**, **#status** and **#rules** — quick answers, uptime notes and server rules.
+- **#general**, **#introductions**, **#showcase**, **#off-topic**, **#photos**, **#plans** and the **Hangout** voice channel — community chat.
+- Roles include **Support Team**, **Contributor**, **Bot Tester**, **Bug Hunter** and **Announcements**.
 
 ## Security
 

@@ -264,25 +264,104 @@ fn build_payload(expression: &str, username: &str) -> MessagePayload {
                 .buttons(vec![Button::action("help:page:2", "ℹ️ Help")]);
         }
     };
+    let dice_count: u32 = terms
+        .iter()
+        .map(|t| match t {
+            Term::Dice { count, .. } => *count,
+            Term::Const { .. } => 0,
+        })
+        .sum();
     let (total, rolled, min, max) = roll_terms(&terms);
     let mut card = Card::new("🎲 Dice Roll")
         .text(format!("Rolling {expression}"))
         .color(PURPLE)
-        .field("Total", total.to_string());
+        .field("Total", total.to_string())
+        .field("Dice", dice_count.to_string())
+        .field("Range", format!("{min} to {max}"))
+        .field("Average", format!("{:.1}", (min + max) as f64 / 2.0));
     for term in &rolled {
         card = card.field(&term.label, &term.detail);
     }
-    card = card
-        .field("Range", format!("{min} to {max}"))
-        .footer(format!("Rolled by @{username} · All In One"));
+    card = card.footer(format!("Rolled by @{username} · All In One"));
     let mut buttons = vec![Button::action("help:page:2", "ℹ️ Help")];
     if expression.chars().count() <= 80 {
+        buttons.insert(
+            0,
+            Button::action(format!("roll:odds:{expression}"), "📈 Odds"),
+        );
         buttons.insert(
             0,
             Button::primary(format!("roll:again:{expression}"), "🎲 Roll again"),
         );
     }
     MessagePayload::new().card(card).buttons(buttons)
+}
+
+fn odds_payload(expression: &str, username: &str) -> MessagePayload {
+    let terms = match parse_roll(expression) {
+        Ok(terms) => terms,
+        Err(msg) => {
+            let card = error_card("🎲 Dice Odds", msg).field(
+                "Syntax",
+                "NdS+M · examples: 2d20+3, 4d6kh3, 1d20-2, 2d6+1d8+4",
+            );
+            return MessagePayload::new()
+                .card(card)
+                .buttons(vec![Button::action("help:page:2", "ℹ️ Help")]);
+        }
+    };
+    let samples = 1000i64;
+    let mut sum = 0i64;
+    let mut observed_min = i64::MAX;
+    let mut observed_max = i64::MIN;
+    let mut max_hits = 0i64;
+    let mut min_hits = 0i64;
+    let mut theoretical_min = 0i64;
+    let mut theoretical_max = 0i64;
+    for i in 0..samples {
+        let (total, _, min, max) = roll_terms(&terms);
+        if i == 0 {
+            theoretical_min = min;
+            theoretical_max = max;
+        }
+        sum += total;
+        observed_min = observed_min.min(total);
+        observed_max = observed_max.max(total);
+        if total == max {
+            max_hits += 1;
+        }
+        if total == min {
+            min_hits += 1;
+        }
+    }
+    let average = sum as f64 / samples as f64;
+    let card = Card::new("📈 Dice Odds")
+        .text(format!(
+            "Estimated odds for {expression} over {samples} rolls."
+        ))
+        .color(PURPLE)
+        .field("Expression", expression)
+        .field(
+            "Theoretical range",
+            format!("{theoretical_min} to {theoretical_max}"),
+        )
+        .field("Average roll", format!("{average:.2}"))
+        .field("Observed low", observed_min.to_string())
+        .field("Observed high", observed_max.to_string())
+        .field(
+            "Chance of max",
+            format!("{:.1}%", max_hits as f64 * 100.0 / samples as f64),
+        )
+        .field(
+            "Chance of min",
+            format!("{:.1}%", min_hits as f64 * 100.0 / samples as f64),
+        )
+        .field("Samples", samples.to_string())
+        .footer(format!("Requested by @{username} · All In One"));
+    MessagePayload::new().card(card).buttons(vec![
+        Button::primary(format!("roll:again:{expression}"), "🎲 Roll"),
+        Button::action("help:page:2", "ℹ️ Help"),
+    ])
 }
 
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
@@ -296,10 +375,18 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {
     let parts: Vec<&str> = ctx.interaction.name.splitn(3, ':').collect();
-    if parts.get(1).copied() == Some("again") {
-        let expression = parts.get(2).copied().unwrap_or("");
-        ctx.update(build_payload(expression, &ctx.user.handle()))
-            .await?;
+    match parts.get(1).copied().unwrap_or("") {
+        "again" => {
+            let expression = parts.get(2).copied().unwrap_or("");
+            ctx.update(build_payload(expression, &ctx.user.handle()))
+                .await?;
+        }
+        "odds" => {
+            let expression = parts.get(2).copied().unwrap_or("");
+            ctx.update(odds_payload(expression, &ctx.user.handle()))
+                .await?;
+        }
+        _ => {}
     }
     Ok(())
 }

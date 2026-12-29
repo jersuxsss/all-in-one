@@ -32,6 +32,7 @@ struct ColorInfo {
     white: f64,
     black: f64,
     complementary: String,
+    inverted: String,
 }
 
 fn parse_color(input: &str) -> Option<(u8, u8, u8)> {
@@ -158,6 +159,7 @@ fn info(input: &str) -> Option<ColorInfo> {
         white: contrast(1.0, lum),
         black: contrast(lum, 0.0),
         complementary: format!("#{cr:02x}{cg:02x}{cb:02x}"),
+        inverted: format!("#{:02x}{:02x}{:02x}", 255 - r, 255 - g, 255 - b),
     })
 }
 
@@ -172,6 +174,21 @@ fn random_hex() -> String {
 }
 
 fn payload(info: &ColorInfo) -> MessagePayload {
+    let best_contrast = info.white.max(info.black);
+    let wcag = if best_contrast >= 7.0 {
+        "AAA"
+    } else if best_contrast >= 4.5 {
+        "AA"
+    } else if best_contrast >= 3.0 {
+        "AA Large"
+    } else {
+        "Fail"
+    };
+    let text_color = if info.white >= info.black {
+        "White"
+    } else {
+        "Black"
+    };
     let card = Card::new(format!("🎨 Color {}", info.hex))
         .text("Here's everything about this color.")
         .color(info.hex.clone())
@@ -179,14 +196,20 @@ fn payload(info: &ColorInfo) -> MessagePayload {
         .field("RGB", &info.rgb)
         .field("HSL", &info.hsl)
         .field("Complementary", info.complementary.to_uppercase())
+        .field("Inverted", info.inverted.to_uppercase())
         .field("Luminance", format!("{:.3}", info.lum))
         .field("Contrast with white", format!("{:.2}:1", info.white))
         .field("Contrast with black", format!("{:.2}:1", info.black))
+        .field("Best text color", format!("{text_color} ({wcag})"))
         .footer("All In One · color tools");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary(
             format!("color:image:{}", info.hex.trim_start_matches('#')),
             "🖼️ Swatch",
+        ),
+        Button::action(
+            format!("color:invert:{}", info.hex.trim_start_matches('#')),
+            "🌗 Invert",
         ),
         Button::action("color:random", "🎲 Random color"),
         Button::action("help:page:1", "ℹ️ Help"),
@@ -235,6 +258,15 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             ]);
             ctx.reply_with_image(payload, "color-swatch.png", png)
                 .await?;
+        }
+        "invert" => {
+            let hex = parts.get(2).copied().unwrap_or("fc2673");
+            if let Some(current) = info(&format!("#{hex}")) {
+                let inverted = current.inverted.clone();
+                if let Some(next) = info(&inverted) {
+                    ctx.update(payload(&next)).await?;
+                }
+            }
         }
         "random" => {
             if let Some(info) = info(&random_hex()) {

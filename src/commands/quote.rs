@@ -3,6 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card};
 use crate::ui::{BLUE, MessagePayload};
 use anyhow::Result;
+use chrono::{Datelike, Utc};
 use rand::RngExt;
 use std::future::Future;
 use std::pin::Pin;
@@ -107,6 +108,24 @@ pub fn spec() -> CommandSpec {
     }
 }
 
+fn payload_for(idx: usize) -> MessagePayload {
+    let idx = idx.min(QUOTES.len() - 1);
+    let (quote, author) = QUOTES[idx];
+    let card = Card::new("💬 Quote")
+        .text(format!("\"{quote}\""))
+        .color(BLUE)
+        .field("Quote", format!("\"{quote}\""))
+        .field("Author", author)
+        .field("Number", format!("#{} of {}", idx + 1, QUOTES.len()))
+        .footer("All In One · quotes");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::primary(format!("quote:again:{idx}"), "🔁 Another quote"),
+        Button::action(format!("quote:image:{idx}"), "🖼️ Make image"),
+        Button::action("quote:today", "📅 Quote of the day"),
+        Button::action("help:page:3", "ℹ️ Help"),
+    ])
+}
+
 fn payload(exclude: Option<usize>) -> MessagePayload {
     let mut rng = rand::rng();
     let mut idx = rng.random_range(0..QUOTES.len());
@@ -117,17 +136,7 @@ fn payload(exclude: Option<usize>) -> MessagePayload {
             idx = rng.random_range(0..QUOTES.len());
         }
     }
-    let (quote, author) = QUOTES[idx];
-    let card = Card::new("💬 Quote")
-        .text(format!("\"{quote}\""))
-        .color(BLUE)
-        .field("Author", author)
-        .footer("All In One · quotes");
-    MessagePayload::new().card(card).buttons(vec![
-        Button::primary(format!("quote:again:{idx}"), "🔁 Another quote"),
-        Button::action(format!("quote:image:{idx}"), "🖼️ Make image"),
-        Button::action("help:page:3", "ℹ️ Help"),
-    ])
+    payload_for(idx)
 }
 
 fn image_payload(idx: usize) -> MessagePayload {
@@ -166,6 +175,10 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             let png = crate::image::render_quote(quote, author);
             ctx.reply_with_image(image_payload(idx), "quote.png", png)
                 .await?;
+        }
+        "today" => {
+            let idx = (Utc::now().ordinal() as usize) % QUOTES.len();
+            ctx.update(payload_for(idx)).await?;
         }
         _ => {}
     }

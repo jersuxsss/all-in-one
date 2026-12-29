@@ -1,6 +1,6 @@
 use crate::commands::{Category, CommandSpec};
 use crate::ctx::Ctx;
-use crate::model::{Button, Card};
+use crate::model::{Button, Card, Menu};
 use crate::store::{GameStats, TicTacToeSession};
 use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE, RED, error_card};
 use anyhow::Result;
@@ -145,29 +145,41 @@ fn payload(
     color: &str,
 ) -> MessagePayload {
     let board = parse_board(&session.board);
+    let moves = board.iter().filter(|c| **c != '.').count();
     let card = Card::new("⭕ Tic-Tac-Toe")
         .text(status)
         .color(color)
         .field("Board", board_text(&board))
         .field("You are", "❌ · All In One is ⭕")
+        .field("Move", (moves + 1).to_string())
+        .field(
+            "Games played",
+            stats.map(|s| s.played()).unwrap_or(0).to_string(),
+        )
+        .field(
+            "Win rate",
+            format!("{}%", stats.map(|s| s.win_rate()).unwrap_or(0)),
+        )
         .field("Record", record_text(stats))
         .footer("All In One · tic-tac-toe");
-    let mut buttons: Vec<Button> = Vec::new();
-    if !session.finished {
-        for (i, cell) in board.iter().enumerate() {
-            let label = match cell {
-                'X' => "❌".to_string(),
-                'O' => "⭕".to_string(),
-                _ => (i + 1).to_string(),
-            };
-            buttons.push(Button::action(format!("ttt:move:{i}"), label));
-        }
-        buttons.push(Button::action("ttt:new", "🔄 New game"));
-    } else {
-        buttons.push(Button::primary("ttt:new", "🔄 Play again"));
-        buttons.push(Button::action("help:page:2", "ℹ️ Help"));
+    if session.finished {
+        let buttons = vec![
+            Button::primary("ttt:new", "🔄 Play again"),
+            Button::action("help:page:2", "ℹ️ Help"),
+        ];
+        return MessagePayload::new().card(card).buttons(buttons);
     }
-    MessagePayload::new().card(card).buttons(buttons)
+    let mut menu = Menu::new("ttt:move", "Pick a cell to place your ❌");
+    for (i, cell) in board.iter().enumerate() {
+        if *cell == '.' {
+            menu = menu.choice(i.to_string(), format!("Cell {}", i + 1));
+        }
+    }
+    let buttons = vec![
+        Button::action("ttt:new", "🔄 New game"),
+        Button::action("help:page:2", "ℹ️ Help"),
+    ];
+    MessagePayload::new().card(card).buttons(buttons).menu(menu)
 }
 
 fn new_session(user_id: &str) -> TicTacToeSession {
@@ -214,6 +226,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             let idx = parts
                 .get(2)
                 .and_then(|p| p.parse::<usize>().ok())
+                .or_else(|| ctx.values.first().and_then(|v| v.parse().ok()))
                 .unwrap_or(99);
             if idx >= 9 {
                 return Ok(());

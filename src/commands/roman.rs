@@ -98,17 +98,67 @@ fn from_roman(input: &str) -> Option<u32> {
     Some(total as u32)
 }
 
+fn build_payload(value: &str, action: &str) -> MessagePayload {
+    let help = Button::action("help:page:5", "ℹ️ Help");
+    if value.is_empty() {
+        return MessagePayload::new()
+            .card(
+                error_card(
+                    "What should I convert?",
+                    "Try /roman value:2026 or /roman value:MMXXVI",
+                )
+                .field(
+                    "Actions",
+                    "to-roman · from-roman (auto-detected when omitted)",
+                ),
+            )
+            .buttons(vec![help]);
+    }
+    let result: Result<String, String> = match action {
+        "to-roman" | "encode" => match value.trim().parse::<u32>() {
+            Ok(n) => to_roman(n).ok_or_else(|| "Numbers must be between 1 and 3999.".to_string()),
+            Err(_) => Err(format!("\"{value}\" is not a whole number.")),
+        },
+        "from-roman" | "decode" => from_roman(value)
+            .map(|n| n.to_string())
+            .ok_or_else(|| format!("\"{value}\" is not a valid Roman numeral (1-3999).")),
+        _ => Err("Action must be to-roman or from-roman.".to_string()),
+    };
+    match result {
+        Ok(output) => {
+            let card = Card::new("🏛️ Roman Numerals")
+                .text(format!("{value} → {output}"))
+                .color(AMBER)
+                .field("Action", action)
+                .field("Input", value)
+                .field("Result", &output)
+                .field("Input length", value.chars().count().to_string())
+                .field("Result length", output.chars().count().to_string())
+                .footer("All In One · roman numerals");
+            let mut buttons = Vec::new();
+            let next_action = if action == "to-roman" || action == "encode" {
+                "from-roman"
+            } else {
+                "to-roman"
+            };
+            if output.chars().count() <= 20 {
+                buttons.push(Button::action(
+                    format!("roman:run:{next_action}:{output}"),
+                    "🔁 Convert back",
+                ));
+            }
+            buttons.push(help);
+            MessagePayload::new().card(card).buttons(buttons)
+        }
+        Err(msg) => MessagePayload::new()
+            .card(error_card("🏛️ Roman Numerals", msg))
+            .buttons(vec![help]),
+    }
+}
+
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let value = ctx.arg_str("value").unwrap_or_default();
-        if value.is_empty() {
-            ctx.reply(MessagePayload::new().card(error_card(
-                "What should I convert?",
-                "Try /roman value:2026 or /roman value:MMXXVI",
-            )))
-            .await?;
-            return Ok(());
-        }
         let action = ctx
             .arg_str("action")
             .map(|a| a.to_lowercase())
@@ -119,41 +169,19 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
                     "from-roman".to_string()
                 }
             });
-        let result: Result<String, String> = match action.as_str() {
-            "to-roman" | "encode" => match value.trim().parse::<u32>() {
-                Ok(n) => {
-                    to_roman(n).ok_or_else(|| "Numbers must be between 1 and 3999.".to_string())
-                }
-                Err(_) => Err(format!("\"{value}\" is not a whole number.")),
-            },
-            "from-roman" | "decode" => from_roman(&value)
-                .map(|n| n.to_string())
-                .ok_or_else(|| format!("\"{value}\" is not a valid Roman numeral (1-3999).")),
-            _ => Err("Action must be to-roman or from-roman.".to_string()),
-        };
-        match result {
-            Ok(output) => {
-                let card = Card::new("🏛️ Roman Numerals")
-                    .text(format!("{value} → {output}"))
-                    .color(AMBER)
-                    .field("Action", &action)
-                    .field("Input", &value)
-                    .field("Result", &output)
-                    .footer("All In One · roman numerals");
-                ctx.reply(
-                    MessagePayload::new()
-                        .card(card)
-                        .buttons(vec![Button::action("help:page:5", "ℹ️ Help")]),
-                )
-                .await?;
-            }
-            Err(msg) => {
-                ctx.reply(MessagePayload::new().card(error_card("🏛️ Roman Numerals", msg)))
-                    .await?;
-            }
-        }
+        ctx.reply(build_payload(&value, &action)).await?;
         Ok(())
     })
+}
+
+pub async fn on_component(ctx: Ctx) -> Result<()> {
+    let parts: Vec<&str> = ctx.interaction.name.splitn(4, ':').collect();
+    if parts.get(1).copied() == Some("run")
+        && let (Some(action), Some(value)) = (parts.get(2).copied(), parts.get(3).copied())
+    {
+        ctx.update(build_payload(value, action)).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

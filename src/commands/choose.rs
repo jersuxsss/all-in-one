@@ -39,16 +39,44 @@ fn parse_options(raw: &str) -> Vec<String> {
 }
 
 fn payload(options: &[String]) -> MessagePayload {
-    let picked = options
-        .choose(&mut rand::rng())
-        .cloned()
-        .unwrap_or_default();
-    let card = Card::new("🎯 Choose")
+    let picked_idx = {
+        let mut rng = rand::rng();
+        options
+            .choose(&mut rng)
+            .map(|picked| options.iter().position(|o| o == picked).unwrap_or(0))
+            .unwrap_or(0)
+    };
+    let picked = options.get(picked_idx).cloned().unwrap_or_default();
+    let others: Vec<&String> = options
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != picked_idx)
+        .map(|(_, o)| o)
+        .collect();
+    let runner_up = if others.is_empty() {
+        None
+    } else {
+        let mut rng = rand::rng();
+        others.choose(&mut rng).map(|s| (*s).clone())
+    };
+    let mut card = Card::new("🎯 Choose")
         .text(format!("I choose: {picked}"))
         .color(PURPLE)
         .field("Options", truncate(&options.join(" · "), 400))
         .field("Picked", &picked)
-        .footer("All In One · choose");
+        .field("Options count", options.len().to_string())
+        .field(
+            "Odds",
+            format!(
+                "1 in {} ({:.0}%)",
+                options.len(),
+                100.0 / options.len() as f64
+            ),
+        );
+    if let Some(runner_up) = runner_up {
+        card = card.field("Runner-up", runner_up);
+    }
+    card = card.footer("All In One · choose");
     let joined = options.join("|");
     let mut buttons = vec![Button::action("help:page:3", "ℹ️ Help")];
     if joined.chars().count() <= 80 {

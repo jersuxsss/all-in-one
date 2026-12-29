@@ -54,10 +54,18 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
     let stats = ctx.bot.db.all_stats().await.unwrap_or_default();
     let stat = |key: &str| stats.get(key).copied().unwrap_or(0).to_string();
     let servers = ctx.bot.servers.read().await.len();
+    let counts = ctx.bot.db.table_counts().await.unwrap_or_default();
+    let count = |table: &str| counts.get(table).copied().unwrap_or(0).to_string();
     let last_frame = gw
         .last_frame_at
         .map(|at| format!("{} ago", format_duration(at.elapsed().as_secs() as i64)))
         .unwrap_or_else(|| "—".to_string());
+    let shard = ctx
+        .bot
+        .config
+        .shard
+        .clone()
+        .unwrap_or_else(|| "0 (default)".to_string());
     let card = Card::new("🏓 Pong!")
         .text(text)
         .color(color)
@@ -71,8 +79,13 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
         .field("Connection", connection)
         .field("Last frame", last_frame)
         .field("Reconnects", gw.reconnects.to_string())
+        .field("Shard", shard)
         .field("Servers", servers.to_string())
         .field("Uptime", format_duration(uptime))
+        .field("Active reminders", count("reminders"))
+        .field("Polls", count("polls"))
+        .field("Notes", count("notes"))
+        .field("To-dos", count("todos"))
         .field("Commands served", stat("commands_run"))
         .field("Interactions", stat("interactions"))
         .field("Messages sent", stat("messages_sent"))
@@ -80,6 +93,7 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
         .footer("All In One · diagnostics");
     MessagePayload::new().card(card).buttons(vec![
         Button::action("ping:refresh", "🔄 Refresh"),
+        Button::action("stats:refresh", "📊 Stats"),
         Button::action("help:page:0", "ℹ️ Help"),
     ])
 }

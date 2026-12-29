@@ -118,7 +118,9 @@ fn payload(exclude: Option<usize>) -> MessagePayload {
     let card = Card::new("😄 Joke")
         .text(setup)
         .color(AMBER)
+        .field("Setup", setup)
         .field("Punchline", punchline)
+        .field("Joke", format!("#{} of {}", idx + 1, JOKES.len()))
         .footer("All In One · jokes");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary(format!("joke:again:{idx}"), "🔁 Another joke"),

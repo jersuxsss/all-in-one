@@ -3,7 +3,7 @@ use crate::ctx::Ctx;
 use crate::model::{Button, Card, CommandOptionDef};
 use crate::ui::{MessagePayload, PURPLE, error_card};
 use anyhow::Result;
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -127,6 +127,85 @@ pub fn zodiac(month: u32, day: u32) -> Sign {
     }
 }
 
+fn modality(name: &str) -> &'static str {
+    match name {
+        "Aries" | "Cancer" | "Libra" | "Capricorn" => "Cardinal",
+        "Taurus" | "Leo" | "Scorpio" | "Aquarius" => "Fixed",
+        _ => "Mutable",
+    }
+}
+
+fn ruling_planet(name: &str) -> &'static str {
+    match name {
+        "Aries" => "Mars",
+        "Taurus" | "Libra" => "Venus",
+        "Gemini" | "Virgo" => "Mercury",
+        "Cancer" => "Moon",
+        "Leo" => "Sun",
+        "Scorpio" => "Pluto (traditional: Mars)",
+        "Sagittarius" => "Jupiter",
+        "Pisces" => "Neptune (traditional: Jupiter)",
+        "Capricorn" => "Saturn",
+        "Aquarius" => "Uranus (traditional: Saturn)",
+        _ => "Neptune",
+    }
+}
+
+fn compatible(name: &str) -> &'static str {
+    match name {
+        "Aries" => "Leo, Sagittarius, Gemini",
+        "Taurus" => "Virgo, Capricorn, Cancer",
+        "Gemini" => "Libra, Aquarius, Aries",
+        "Cancer" => "Scorpio, Pisces, Taurus",
+        "Leo" => "Aries, Sagittarius, Libra",
+        "Virgo" => "Taurus, Capricorn, Cancer",
+        "Libra" => "Gemini, Aquarius, Leo",
+        "Scorpio" => "Cancer, Pisces, Virgo",
+        "Sagittarius" => "Aries, Leo, Libra",
+        "Capricorn" => "Taurus, Virgo, Pisces",
+        "Aquarius" => "Gemini, Libra, Sagittarius",
+        _ => "Cancer, Scorpio, Capricorn",
+    }
+}
+
+fn lucky_color(name: &str) -> &'static str {
+    match name {
+        "Aries" => "Red",
+        "Taurus" => "Green",
+        "Gemini" => "Yellow",
+        "Cancer" => "Silver",
+        "Leo" => "Gold",
+        "Virgo" => "Navy blue",
+        "Libra" => "Pink",
+        "Scorpio" => "Black",
+        "Sagittarius" => "Purple",
+        "Capricorn" => "Brown",
+        "Aquarius" => "Electric blue",
+        _ => "Sea green",
+    }
+}
+
+fn payload(date: NaiveDate) -> MessagePayload {
+    let sign = zodiac(date.month(), date.day());
+    let card = Card::new(format!("{} Zodiac Sign", sign.symbol))
+        .text(format!("{} — {}", sign.name, sign.traits))
+        .color(PURPLE)
+        .field("Sign", format!("{} {}", sign.symbol, sign.name))
+        .field("Dates", sign.dates)
+        .field("Element", sign.element)
+        .field("Modality", modality(sign.name))
+        .field("Ruling planet", ruling_planet(sign.name))
+        .field("Traits", sign.traits)
+        .field("Compatible signs", compatible(sign.name))
+        .field("Lucky color", lucky_color(sign.name))
+        .field("Birthday", date.format("%B %-d").to_string())
+        .footer("All In One · zodiac");
+    MessagePayload::new().card(card).buttons(vec![
+        Button::action("zodiac:today", "📅 Today's sign"),
+        Button::action("help:page:1", "ℹ️ Help"),
+    ])
+}
+
 pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let raw = ctx.arg_str("date").unwrap_or_default();
@@ -140,24 +219,16 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
             .await?;
             return Ok(());
         };
-        let sign = zodiac(date.month(), date.day());
-        let card = Card::new(format!("{} Zodiac Sign", sign.symbol))
-            .text(format!("{} — {}", sign.name, sign.traits))
-            .color(PURPLE)
-            .field("Sign", format!("{} {}", sign.symbol, sign.name))
-            .field("Dates", sign.dates)
-            .field("Element", sign.element)
-            .field("Traits", sign.traits)
-            .field("Birthday", date.format("%B %-d").to_string())
-            .footer("All In One · zodiac");
-        ctx.reply(
-            MessagePayload::new()
-                .card(card)
-                .buttons(vec![Button::action("help:page:1", "ℹ️ Help")]),
-        )
-        .await?;
+        ctx.reply(payload(date)).await?;
         Ok(())
     })
+}
+
+pub async fn on_component(ctx: Ctx) -> Result<()> {
+    if ctx.interaction.name == "zodiac:today" {
+        ctx.update(payload(Local::now().date_naive())).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

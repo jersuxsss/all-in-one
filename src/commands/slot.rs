@@ -41,6 +41,17 @@ fn machine_payload(stats: Option<&GameStats>) -> MessagePayload {
         .color(BRAND)
         .field("Status", "Press Spin to try your luck!")
         .field("Your record", record_text(stats))
+        .field("Spins", stats.map(|s| s.played()).unwrap_or(0).to_string())
+        .field("Wins", stats.map(|s| s.wins).unwrap_or(0).to_string())
+        .field(
+            "Win rate",
+            format!("{}%", stats.map(|s| s.win_rate()).unwrap_or(0)),
+        )
+        .field(
+            "Payouts",
+            "Two of a kind = small win · Three of a kind = big win · Triple 7s = jackpot",
+        )
+        .field("Odds", "Three of a kind: 1 in 36 · Triple 7s: 1 in 216")
         .footer("All In One · slot machine");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary("slot:spin", "🎰 Spin"),
@@ -60,6 +71,9 @@ fn spin_payload(reels: [&str; 3], outcome: &str, stats: &GameStats) -> MessagePa
         .color(color)
         .field("Result", title)
         .field("Your record", record_text(Some(stats)))
+        .field("Spins", stats.played().to_string())
+        .field("Wins", stats.wins.to_string())
+        .field("Win rate", format!("{}%", stats.win_rate()))
         .footer("All In One · slot machine");
     MessagePayload::new().card(card).buttons(vec![
         Button::primary("slot:spin", "🎰 Spin again"),

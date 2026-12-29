@@ -158,6 +158,13 @@ async fn build_payload(ctx: &Ctx, query: Option<&str>) -> MessagePayload {
         .and_then(|p| p.as_str())
         .map(|s| s.to_string())
         .unwrap_or_else(|| format!("https://en.wikipedia.org/wiki/{}", query.replace(' ', "_")));
+    let page_type = summary
+        .get("type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("standard")
+        .to_string();
+    let words = extract.split_whitespace().count();
+    let reading_seconds = ((words as f64 / 200.0) * 60.0).ceil() as i64;
     let mut card = Card::new(format!("📖 {}", truncate(&title, 80)))
         .text(if extract.trim().is_empty() {
             "No summary available for this article.".to_string()
@@ -165,11 +172,23 @@ async fn build_payload(ctx: &Ctx, query: Option<&str>) -> MessagePayload {
             truncate(&extract, 700)
         })
         .color(GRAY)
-        .url(page_url.clone());
+        .url(page_url.clone())
+        .field("Title", truncate(&title, 80));
     if !description.is_empty() {
         card = card.field("Description", truncate(&description, 160));
     }
     card = card
+        .field("Type", page_type)
+        .field("Summary length", format!("{words} words"))
+        .field(
+            "Reading time",
+            if reading_seconds <= 60 {
+                "Under a minute".to_string()
+            } else {
+                format!("About {} min", (reading_seconds + 59) / 60)
+            },
+        )
+        .field("Language", "English")
         .field("Source", "Wikipedia")
         .footer("All In One · Wikipedia");
     let mut buttons = vec![

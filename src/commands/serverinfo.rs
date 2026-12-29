@@ -52,6 +52,25 @@ fn build_payload(ctx: &Ctx) -> MessagePayload {
         .filter(|c| c.kind == "voice")
         .map(|c| c.name.clone())
         .collect();
+    let announcement_channels: Vec<String> = server
+        .channels
+        .iter()
+        .filter(|c| c.kind == "announcement")
+        .map(|c| format!("#{}", c.name))
+        .collect();
+    let categories: Vec<String> = server
+        .channels
+        .iter()
+        .filter(|c| c.kind == "category")
+        .map(|c| c.name.clone())
+        .collect();
+    let forum_channels = server.channels.iter().filter(|c| c.kind == "forum").count();
+    let stage_channels = server.channels.iter().filter(|c| c.kind == "stage").count();
+    let thread_channels = server
+        .channels
+        .iter()
+        .filter(|c| c.kind == "thread")
+        .count();
     let mut roles: Vec<_> = server
         .roles
         .iter()
@@ -100,10 +119,17 @@ fn build_payload(ctx: &Ctx) -> MessagePayload {
         .field(
             "Channels",
             format!(
-                "{} text · {} voice",
+                "{} text · {} voice · {} announcement · {} categories · {} threads",
                 text_channels.len(),
-                voice_channels.len()
+                voice_channels.len(),
+                announcement_channels.len(),
+                categories.len(),
+                thread_channels
             ),
+        )
+        .field(
+            "Other channels",
+            format!("{forum_channels} forum · {stage_channels} stage"),
         )
         .field("Roles", role_names.len().to_string())
         .field("Server ID", &server.id)
@@ -155,6 +181,22 @@ fn build_payload(ctx: &Ctx) -> MessagePayload {
             },
         )
         .field(
+            "Announcement channels",
+            if announcement_channels.is_empty() {
+                "None".to_string()
+            } else {
+                truncate(&announcement_channels.join(", "), 300)
+            },
+        )
+        .field(
+            "Categories",
+            if categories.is_empty() {
+                "None".to_string()
+            } else {
+                truncate(&categories.join(", "), 300)
+            },
+        )
+        .field(
             "Top roles",
             if role_names.is_empty() {
                 "None".to_string()
@@ -184,6 +226,8 @@ fn build_payload(ctx: &Ctx) -> MessagePayload {
         .cards(vec![overview, breakdown])
         .buttons(vec![
             Button::action("serverinfo:refresh", "🔄 Refresh"),
+            Button::action("roles:refresh", "🎭 Roles"),
+            Button::action("members:refresh:all", "👥 Members"),
             Button::action("help:page:0", "ℹ️ Help"),
         ])
 }

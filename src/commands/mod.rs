@@ -54,6 +54,7 @@ pub mod serverinfo;
 pub mod ship;
 pub mod slot;
 pub mod stats;
+pub mod support;
 pub mod tictactoe;
 pub mod time;
 pub mod timestamp;
@@ -194,6 +195,7 @@ pub fn all() -> Vec<CommandSpec> {
         ping::spec(),
         about::spec(),
         invite::spec(),
+        support::spec(),
         stats::spec(),
         serverinfo::spec(),
         userinfo::spec(),
@@ -329,6 +331,24 @@ pub async fn dispatch_component(ctx: Ctx) -> Result<()> {
         "weather" => weather::on_component(ctx).await,
         "wiki" => wiki::on_component(ctx).await,
         "define" => define::on_component(ctx).await,
+        "calc" => calc::on_component(ctx).await,
+        "convert" => convert::on_component(ctx).await,
+        "base64" => base64::on_component(ctx).await,
+        "bmi" => bmi::on_component(ctx).await,
+        "zodiac" => zodiac::on_component(ctx).await,
+        "tip" => tip::on_component(ctx).await,
+        "moon" => moon::on_component(ctx).await,
+        "morse" => morse::on_component(ctx).await,
+        "roman" => roman::on_component(ctx).await,
+        "binary" => binary::on_component(ctx).await,
+        "caesar" => caesar::on_component(ctx).await,
+        "currency" => currency::on_component(ctx).await,
+        "crypto" => crypto::on_component(ctx).await,
+        "country" => country::on_component(ctx).await,
+        "github" => github::on_component(ctx).await,
+        "recipe" => recipe::on_component(ctx).await,
+        "earthquake" => earthquake::on_component(ctx).await,
+        "ticket" => support::on_component(ctx).await,
         _ => {
             ctx.reply_private(MessagePayload::new().card(error_card(
                 "This control is no longer active",

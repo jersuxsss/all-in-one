@@ -50,19 +50,33 @@ pub fn spec() -> CommandSpec {
 }
 
 fn payload(question: &str) -> MessagePayload {
-    let (answer, color) = {
+    let (answer, color, mood) = {
         let mut rng = rand::rng();
         let roll = rng.random_range(0..3);
         match roll {
-            0 => (*POSITIVE.choose(&mut rng).unwrap_or(&"Yes."), GREEN),
-            1 => (*NEUTRAL.choose(&mut rng).unwrap_or(&"Maybe."), AMBER),
-            _ => (*NEGATIVE.choose(&mut rng).unwrap_or(&"No."), RED),
+            0 => (
+                *POSITIVE.choose(&mut rng).unwrap_or(&"Yes."),
+                GREEN,
+                "Positive",
+            ),
+            1 => (
+                *NEUTRAL.choose(&mut rng).unwrap_or(&"Maybe."),
+                AMBER,
+                "Uncertain",
+            ),
+            _ => (
+                *NEGATIVE.choose(&mut rng).unwrap_or(&"No."),
+                RED,
+                "Negative",
+            ),
         }
     };
     let card = Card::new("🎱 Magic 8-Ball")
         .text(format!("You asked: {}", truncate(question, 200)))
         .color(color)
+        .field("Question", truncate(question, 200))
         .field("Answer", answer)
+        .field("Outlook", mood)
         .footer("All In One · magic 8-ball");
     let mut buttons = vec![Button::action("help:page:3", "ℹ️ Help")];
     if question.chars().count() <= 80 {

@@ -187,12 +187,14 @@ fn payload(session: &HangmanSession, stats: Option<&GameStats>) -> MessagePayloa
             "Wrong letters",
             wrong_letters(&session.word, &session.guessed),
         )
+        .field("Word length", session.word.chars().count().to_string())
+        .field("Guesses made", session.guessed.chars().count().to_string())
         .field("Record", record_text(stats))
         .footer("All In One · hangman");
     if session.finished {
         card = card.field("Word", session.word.clone());
     }
-    let mut buttons = vec![
+    let buttons = vec![
         Button::primary("hangman:new", "🔄 New game"),
         Button::action("help:page:2", "ℹ️ Help"),
     ];
@@ -204,7 +206,6 @@ fn payload(session: &HangmanSession, stats: Option<&GameStats>) -> MessagePayloa
     for letter in &remaining {
         menu = menu.choice(letter.to_string(), letter.to_string());
     }
-    buttons.truncate(1);
     MessagePayload::new().card(card).buttons(buttons).menu(menu)
 }
 

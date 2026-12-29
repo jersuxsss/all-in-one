@@ -137,7 +137,7 @@ async fn build_payload(ctx: &Ctx, city: &str) -> MessagePayload {
         .query(&[
             ("latitude", format!("{lat}")),
             ("longitude", format!("{lon}")),
-            ("current", "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m".to_string()),
+            ("current", "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure".to_string()),
             ("daily", "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset".to_string()),
             ("timezone", "auto".to_string()),
             ("forecast_days", "3".to_string()),
@@ -171,19 +171,43 @@ async fn build_payload(ctx: &Ctx, city: &str) -> MessagePayload {
     let precip = num(&current, "precipitation").unwrap_or(0.0);
     let wind = num(&current, "wind_speed_10m").unwrap_or(0.0);
     let wind_dir = num(&current, "wind_direction_10m").unwrap_or(0.0);
+    let pressure = num(&current, "surface_pressure");
+    let timezone = data.get("timezone").and_then(|v| v.as_str()).unwrap_or("");
     let location = if admin.is_empty() {
         format!("{name}, {country}")
     } else {
         format!("{name}, {admin}, {country}")
     };
+    let to_f = |c: f64| c * 9.0 / 5.0 + 32.0;
     let mut card = Card::new(format!("{emoji} Weather · {location}"))
         .text(format!("{emoji} {desc}"))
         .color(BLUE)
-        .field("Temperature", format!("{temp:.1} °C"))
-        .field("Feels like", format!("{feels:.1} °C"))
+        .field("Condition", desc)
+        .field(
+            "Temperature",
+            format!("{temp:.1} °C / {:.1} °F", to_f(temp)),
+        )
+        .field(
+            "Feels like",
+            format!("{feels:.1} °C / {:.1} °F", to_f(feels)),
+        )
         .field("Humidity", format!("{humidity:.0}%"))
-        .field("Wind", format!("{wind:.1} km/h {}", compass(wind_dir)))
-        .field("Precipitation", format!("{precip:.1} mm"));
+        .field(
+            "Wind",
+            format!(
+                "{wind:.1} km/h ({:.1} mph) {}",
+                wind * 0.621_371,
+                compass(wind_dir)
+            ),
+        )
+        .field("Precipitation", format!("{precip:.1} mm"))
+        .field("Coordinates", format!("{lat:.2}, {lon:.2}"));
+    if let Some(pressure) = pressure.filter(|p| *p > 0.0) {
+        card = card.field("Pressure", format!("{pressure:.0} hPa"));
+    }
+    if !timezone.is_empty() {
+        card = card.field("Timezone", timezone.to_string());
+    }
     if let (Some(sunrise), Some(sunset)) =
         (str_at(&daily, "sunrise", 0), str_at(&daily, "sunset", 0))
     {
@@ -203,7 +227,11 @@ async fn build_payload(ctx: &Ctx, city: &str) -> MessagePayload {
             let rain = num_at(&daily, "precipitation_probability_max", i).unwrap_or(0.0);
             card = card.field(
                 *day_name,
-                format!("{day_emoji} {day_desc} · {max:.1}° / {min:.1}° · {rain:.0}% rain"),
+                format!(
+                    "{day_emoji} {day_desc} · {max:.1}°C ({:.1}°F) / {min:.1}°C ({:.1}°F) · {rain:.0}% rain",
+                    to_f(max),
+                    to_f(min)
+                ),
             );
         }
     }

@@ -66,6 +66,12 @@ async fn build_payload(ctx: &Ctx, target_id: &str) -> MessagePayload {
     let account_created = snowflake_time(&user.id)
         .map(human_time)
         .unwrap_or_else(|| "Unknown".to_string());
+    let account_age = snowflake_time(&user.id)
+        .map(|dt| {
+            let days = (chrono::Utc::now() - dt).num_days().max(0);
+            format!("{days} day(s)")
+        })
+        .unwrap_or_else(|| "Unknown".to_string());
     let joined = member
         .as_ref()
         .and_then(|m| {
@@ -146,8 +152,14 @@ async fn build_payload(ctx: &Ctx, target_id: &str) -> MessagePayload {
     }
     let trivia_text = match &trivia {
         Some(t) => format!(
-            "Best score {} · best streak {}",
-            t.best_score, t.best_streak
+            "Best score {} · best streak {} · accuracy {}%",
+            t.best_score,
+            t.best_streak,
+            if t.total_asked > 0 {
+                (t.total_correct * 100) / t.total_asked
+            } else {
+                0
+            }
         ),
         None => "No games yet".to_string(),
     };
@@ -172,6 +184,7 @@ async fn build_payload(ctx: &Ctx, target_id: &str) -> MessagePayload {
         .field("Username", format!("@{}", user.handle()))
         .field("User ID", &user.id)
         .field("Account created", account_created)
+        .field("Account age", account_age)
         .field("Joined server", joined)
         .field("Presence", presence)
         .field(
@@ -182,6 +195,7 @@ async fn build_payload(ctx: &Ctx, target_id: &str) -> MessagePayload {
                 truncate(&roles.join(", "), 300)
             },
         )
+        .field("Role count", roles.len().to_string())
         .field("Bot", if user.bot { "Yes" } else { "No" })
         .field(
             "Badges",
@@ -208,6 +222,7 @@ async fn build_payload(ctx: &Ctx, target_id: &str) -> MessagePayload {
 
     MessagePayload::new().card(card).buttons(vec![
         Button::action(format!("userinfo:refresh:{target_id}"), "🔄 Refresh"),
+        Button::action(format!("card:refresh:{target_id}"), "🖼️ Profile card"),
         Button::action("help:page:0", "ℹ️ Help"),
     ])
 }

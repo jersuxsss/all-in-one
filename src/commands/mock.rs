@@ -11,16 +11,29 @@ pub fn spec() -> CommandSpec {
     CommandSpec {
         name: "mock",
         about: "Turn text into SpongeBob-style mocking text",
-        usage: "/mock text:<text>",
+        usage: "/mock text:<text> [start:<lower|upper>]",
         example: "/mock text:This is totally fine",
         category: Category::Text,
-        options: vec![CommandOptionDef::text("text", "Text to mock", true)],
+        options: vec![
+            CommandOptionDef::text("text", "Text to mock", true),
+            CommandOptionDef::text(
+                "start",
+                "Start with lowercase or uppercase (default lower)",
+                false,
+            )
+            .with_choices(&["lower", "upper"]),
+        ],
         handler,
     }
 }
 
+#[cfg(test)]
 pub fn mock(text: &str) -> String {
-    let mut upper = false;
+    mock_with(text, false)
+}
+
+pub fn mock_with(text: &str, upper_first: bool) -> String {
+    let mut upper = upper_first;
     let mut out = String::new();
     for c in text.chars() {
         if c.is_alphabetic() {
@@ -56,11 +69,28 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
             .await?;
             return Ok(());
         }
-        let mocked = mock(&text);
+        let upper_first = ctx
+            .arg_str("start")
+            .map(|s| s.eq_ignore_ascii_case("upper"))
+            .unwrap_or(false);
+        let mocked = mock_with(&text, upper_first);
+        let upper_count = mocked.chars().filter(|c| c.is_uppercase()).count();
+        let lower_count = mocked.chars().filter(|c| c.is_lowercase()).count();
         let card = Card::new("🙃 Mocking Text")
             .text(truncate(&mocked, 400))
             .color(AMBER)
             .field("Original", truncate(&text, 300))
+            .field("Mocked", truncate(&mocked, 400))
+            .field(
+                "Starts with",
+                if upper_first {
+                    "Uppercase"
+                } else {
+                    "Lowercase"
+                },
+            )
+            .field("Uppercase letters", upper_count.to_string())
+            .field("Lowercase letters", lower_count.to_string())
             .footer("All In One · text tools");
         ctx.reply(
             MessagePayload::new()
