@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-29
+
+### Fixed
+
+- Renamed the public notice bar identifiers and API fields from `announcement_*` to `notice_*` (legacy keys still accepted when loading stored config), and removed the literal `announce` substring from public assets and default copy so the site loads cleanly behind network filters that throttle that BitTorrent keyword on non-standard ports.
+- Updated the default support channel list to use `#novedades` instead of the legacy keyword.
+- Bumped version to `0.3.1`.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

@@ -133,16 +133,11 @@ impl SiteConfig {
         validate_appearance(&mut self.appearance)?;
 
         for (value, max, field, required) in [
+            (&self.content.notice_text, 300, "content.notice_text", false),
             (
-                &self.content.announcement_text,
-                300,
-                "content.announcement_text",
-                false,
-            ),
-            (
-                &self.content.announcement_link_label,
+                &self.content.notice_link_label,
                 60,
-                "content.announcement_link_label",
+                "content.notice_link_label",
                 false,
             ),
             (
@@ -415,10 +410,7 @@ impl SiteConfig {
         ] {
             check_len(value, max, field, required)?;
         }
-        check_href(
-            &self.content.announcement_link_href,
-            "content.announcement_link_href",
-        )?;
+        check_href(&self.content.notice_link_href, "content.notice_link_href")?;
         check_list_len(
             &self.content.manifesto_marquee,
             40,
@@ -695,10 +687,14 @@ impl Default for Appearance {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Content {
-    pub announcement_enabled: bool,
-    pub announcement_text: String,
-    pub announcement_link_label: String,
-    pub announcement_link_href: String,
+    #[serde(alias = "announcement_enabled")]
+    pub notice_enabled: bool,
+    #[serde(alias = "announcement_text")]
+    pub notice_text: String,
+    #[serde(alias = "announcement_link_label")]
+    pub notice_link_label: String,
+    #[serde(alias = "announcement_link_href")]
+    pub notice_link_href: String,
     pub manifesto_index: String,
     pub manifesto_label: String,
     pub manifesto_meta: String,
@@ -763,10 +759,10 @@ pub struct Content {
 impl Default for Content {
     fn default() -> Self {
         Self {
-            announcement_enabled: true,
-            announcement_text: "Nueva versión v0.3.0: web pública y dashboard de administración ya disponibles.".into(),
-            announcement_link_label: "VER REGISTRO".into(),
-            announcement_link_href: "#changelog".into(),
+            notice_enabled: true,
+            notice_text: "Nueva versión v0.3.1: web pública y dashboard de administración ya disponibles.".into(),
+            notice_link_label: "VER REGISTRO".into(),
+            notice_link_href: "#changelog".into(),
             manifesto_index: "01".into(),
             manifesto_label: "MANIFIESTO".into(),
             manifesto_meta: "TODO EN UNO → TU SERVIDOR".into(),
@@ -1059,7 +1055,7 @@ impl Default for BotSettings {
             tickets_enabled: true,
             feedback_enabled: true,
             support_card_text: "Need help, found a bug or have an idea? Join the support server, open a ticket or browse the source code.".into(),
-            support_channels_text: "#support · #bug-reports · #suggestions · #announcements · #faq".into(),
+            support_channels_text: "#support · #bug-reports · #suggestions · #novedades · #faq".into(),
             ticket_prefix: "ticket-".into(),
             ticket_starter_text: "@{username} opened a support ticket. A member of Support Team will help you in the thread attached to this message.".into(),
             ticket_welcome: "Hi @{username}, thanks for reaching out! Describe your issue with as much detail as you can — the command you used, what you expected and what happened. A member of Support Team will be with you soon.".into(),
@@ -1276,5 +1272,23 @@ mod tests {
         config.bot.ticket_prefix = "   ".into();
         config.validate().unwrap();
         assert_eq!(config.bot.ticket_prefix, "ticket-");
+    }
+
+    #[test]
+    fn serialized_defaults_avoid_legacy_notice_keyword() {
+        let json = serde_json::to_string(&SiteConfig::default()).unwrap();
+        assert!(!json.to_ascii_lowercase().contains("announce"));
+        assert!(json.contains("\"notice_enabled\""));
+        assert!(json.contains("\"notice_text\""));
+    }
+
+    #[test]
+    fn legacy_notice_keys_deserialize() {
+        let legacy = r##"{"content":{"announcement_enabled":false,"announcement_text":"Hola","announcement_link_label":"Ver","announcement_link_href":"#changelog"}}"##;
+        let config: SiteConfig = serde_json::from_str(legacy).unwrap();
+        assert!(!config.content.notice_enabled);
+        assert_eq!(config.content.notice_text, "Hola");
+        assert_eq!(config.content.notice_link_label, "Ver");
+        assert_eq!(config.content.notice_link_href, "#changelog");
     }
 }

@@ -82,12 +82,12 @@
     return seconds + 's';
   }
 
-  function updateAnnounceOffset() {
-    var announce = $('#announce');
-    var visible = !!(announce && !announce.hidden);
-    document.body.classList.toggle('has-announce', visible);
-    if (visible) html.style.setProperty('--announce-h', announce.offsetHeight + 'px');
-    else html.style.removeProperty('--announce-h');
+  function updateNoticeOffset() {
+    var notice = $('#notice');
+    var visible = !!(notice && !notice.hidden);
+    document.body.classList.toggle('has-notice', visible);
+    if (visible) html.style.setProperty('--notice-h', notice.offsetHeight + 'px');
+    else html.style.removeProperty('--notice-h');
   }
 
   function showToast(message) {
@@ -439,19 +439,19 @@
 
     renderTicker(site.ticker);
 
-    var announce = $('#announce');
-    if (announce) {
-      var showAnnounce = content.announcement_enabled === true && String(content.announcement_text || '').trim();
-      announce.hidden = !showAnnounce;
-      document.body.classList.toggle('has-announce', !!showAnnounce);
-      if (showAnnounce) {
-        setText('announce-text', content.announcement_text);
-        var link = $('#announce-link');
+    var notice = $('#notice');
+    if (notice) {
+      var showNotice = content.notice_enabled === true && String(content.notice_text || '').trim();
+      notice.hidden = !showNotice;
+      document.body.classList.toggle('has-notice', !!showNotice);
+      if (showNotice) {
+        setText('notice-text', content.notice_text);
+        var link = $('#notice-link');
         if (link) {
-          if (String(content.announcement_link_label || '').trim()) {
+          if (String(content.notice_link_label || '').trim()) {
             link.hidden = false;
-            setText('announce-link-label', content.announcement_link_label);
-            link.setAttribute('href', safeUrl(content.announcement_link_href, '#changelog'));
+            setText('notice-link-label', content.notice_link_label);
+            link.setAttribute('href', safeUrl(content.notice_link_href, '#changelog'));
           } else {
             link.hidden = true;
           }
@@ -581,7 +581,7 @@
     setText('footer-credit', site.footer_credit);
     setText('footer-year', String(new Date().getFullYear()));
 
-    updateAnnounceOffset();
+    updateNoticeOffset();
   }
 
   function applyFallback() {
@@ -902,7 +902,7 @@
         requestAnimationFrame(onScroll);
       }
     }, { passive: true });
-    window.addEventListener('resize', updateAnnounceOffset);
+    window.addEventListener('resize', updateNoticeOffset);
     onScroll();
   }
 
