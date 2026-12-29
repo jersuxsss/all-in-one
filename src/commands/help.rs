@@ -1,7 +1,8 @@
 use crate::commands::{Category, CommandSpec, all};
 use crate::ctx::Ctx;
 use crate::model::{Button, Card, Form, FormField, Menu};
-use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE};
+use crate::siteconfig::SiteConfig;
+use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE, error_card};
 use crate::util::format_duration;
 use anyhow::Result;
 use rand::RngExt;
@@ -32,14 +33,26 @@ fn invite_button(ctx: &Ctx) -> Button {
     Button::link("➕ Invite All In One", ctx.bot.invite_url())
 }
 
+fn enabled_specs(site: &SiteConfig) -> Vec<CommandSpec> {
+    all()
+        .into_iter()
+        .filter(|spec| !site.command_disabled(spec.name))
+        .collect()
+}
+
+fn spec_about(site: &SiteConfig, spec: &CommandSpec) -> String {
+    site.command_about(spec.name, spec.about)
+}
+
 async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
     let categories = Category::all();
     let page = page % categories.len();
     let category = categories[page];
-    let specs = all();
+    let site = ctx.bot.site_config().await;
+    let specs = enabled_specs(&site);
     let server_count = ctx.bot.servers.read().await.len();
 
-    let intro = Card::new("✨ All In One")
+    let intro = Card::new(format!("✨ {}", site.site.site_name))
         .text("Everything you need in one bot — server insights, tools, games, live polls, reminders, notes, images and more.")
         .color(BRAND)
         .field("Commands", format!("{} ready to use", specs.len()))
@@ -54,27 +67,43 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
         page + 1,
         categories.len()
     ))
-    .text(category.description())
     .color(category.color());
-    for spec in specs.iter().filter(|s| s.category == category) {
-        directory = directory.field(format!("/{}", spec.name), spec.about);
+    let page_specs: Vec<&CommandSpec> = specs
+        .iter()
+        .filter(|spec| spec.category == category)
+        .collect();
+    if page_specs.is_empty() {
+        directory = directory.text(format!(
+            "{} No commands in this category are available right now.",
+            category.description()
+        ));
+    } else {
+        directory = directory.text(category.description());
+        for spec in &page_specs {
+            directory = directory.field(format!("/{}", spec.name), spec_about(&site, spec));
+        }
     }
     directory = directory.footer("Pick a command in the menu for details");
 
     let prev = (page + categories.len() - 1) % categories.len();
     let next = (page + 1) % categories.len();
-    let buttons = vec![
+    let mut buttons = vec![
         Button::action(format!("help:page:{prev}"), "◀ Prev"),
         Button::action(format!("help:page:{next}"), "Next ▶"),
         Button::action("help:random", "🎲 Surprise me"),
         Button::action("help:about", "ℹ️ About"),
-        Button::action("help:feedback", "💬 Feedback"),
-        invite_button(ctx),
     ];
+    if site.bot.feedback_enabled {
+        buttons.push(Button::action("help:feedback", "💬 Feedback"));
+    }
+    buttons.push(invite_button(ctx));
 
     let mut menu = Menu::new("help:jump", "Jump to a command on this page");
-    for spec in specs.iter().filter(|s| s.category == category) {
-        menu = menu.choice(spec.name, format!("/{} — {}", spec.name, spec.about));
+    for spec in &page_specs {
+        menu = menu.choice(
+            spec.name,
+            format!("/{} — {}", spec.name, spec_about(&site, spec)),
+        );
     }
 
     MessagePayload::new()
@@ -84,8 +113,10 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
 }
 
 async fn detail_payload(spec: &CommandSpec, ctx: &Ctx) -> MessagePayload {
+    let site = ctx.bot.site_config().await;
+    let about = spec_about(&site, spec);
     let mut card = Card::new(format!("🔎 /{}", spec.name))
-        .text(spec.about)
+        .text(about)
         .color(PURPLE)
         .field("Usage", spec.usage)
         .field("Example", spec.example)
@@ -119,24 +150,35 @@ async fn detail_payload(spec: &CommandSpec, ctx: &Ctx) -> MessagePayload {
 async fn about_payload(ctx: &Ctx) -> MessagePayload {
     let uptime = ctx.bot.started_at.elapsed().as_secs() as i64;
     let server_count = ctx.bot.servers.read().await.len();
-    let card = Card::new("ℹ️ About All In One")
+    let site = ctx.bot.site_config().await;
+    let enabled = enabled_specs(&site).len();
+    let mut card = Card::new("ℹ️ About All In One")
         .text("All In One is your all-in-one companion for Matador: server insights, profiles, calculators, converters, games, live polls, reminders, notes, images and live lookups — everything you need in one polished bot.")
         .color(BRAND)
         .field("Version", env!("CARGO_PKG_VERSION"))
-        .field("Commands", all().len().to_string())
+        .field("Commands", enabled.to_string())
         .field("Uptime", format_duration(uptime))
         .field("Servers", server_count.to_string())
-        .field("Invite", ctx.bot.invite_url())
-        .footer("All In One · made for Matador");
-    MessagePayload::new().card(card).buttons(vec![
+        .field("Invite", ctx.bot.invite_url());
+    let public_url = site.bot.public_url.clone();
+    if !public_url.is_empty() {
+        card = card.field("Web", &public_url);
+    }
+    card = card.footer("All In One · made for Matador");
+    let mut buttons = vec![
         Button::action("help:page:0", "◀ Back to help"),
         invite_button(ctx),
-    ])
+    ];
+    if !public_url.is_empty() {
+        buttons.push(Button::link("🌐 Web", &public_url));
+    }
+    MessagePayload::new().card(card).buttons(buttons)
 }
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {
     let name = ctx.interaction.name.clone();
     let parts: Vec<&str> = name.split(':').collect();
+    let site = ctx.bot.site_config().await;
     match parts.get(1).copied().unwrap_or("") {
         "page" => {
             let page = parts
@@ -149,7 +191,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             ctx.update(about_payload(&ctx).await).await?;
         }
         "random" => {
-            let specs = all();
+            let specs = enabled_specs(&site);
             let picked = if specs.is_empty() {
                 None
             } else {
@@ -157,11 +199,15 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             };
             if let Some(idx) = picked {
                 ctx.update(detail_payload(&specs[idx], &ctx).await).await?;
+            } else {
+                ctx.update(help_page(0, &ctx).await).await?;
             }
         }
         "jump" => {
             let target = ctx.values.first().cloned().unwrap_or_default();
-            if let Some(spec) = crate::commands::find(&target) {
+            if let Some(spec) = crate::commands::find(&target)
+                && !site.command_disabled(spec.name)
+            {
                 ctx.update(detail_payload(&spec, &ctx).await).await?;
             } else {
                 ctx.update(help_page(0, &ctx).await).await?;
@@ -169,13 +215,23 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
         }
         "cmd" => {
             let target = parts.get(2).copied().unwrap_or("");
-            if let Some(spec) = crate::commands::find(target) {
+            if let Some(spec) = crate::commands::find(target)
+                && !site.command_disabled(spec.name)
+            {
                 ctx.update(detail_payload(&spec, &ctx).await).await?;
             } else {
                 ctx.update(help_page(0, &ctx).await).await?;
             }
         }
         "feedback" => {
+            if !site.bot.feedback_enabled {
+                ctx.reply_private(MessagePayload::new().card(error_card(
+                    "Feedback unavailable",
+                    "Feedback is temporarily disabled. You can still reach us through the support server.",
+                )))
+                .await?;
+                return Ok(());
+            }
             let form = Form {
                 id: "feedback".to_string(),
                 title: "Share feedback about All In One".to_string(),
@@ -195,6 +251,15 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
 }
 
 pub async fn on_feedback(ctx: Ctx) -> Result<()> {
+    let site = ctx.bot.site_config().await;
+    if !site.bot.feedback_enabled {
+        ctx.reply_private(MessagePayload::new().card(error_card(
+            "Feedback unavailable",
+            "Feedback is temporarily disabled. You can still reach us through the support server.",
+        )))
+        .await?;
+        return Ok(());
+    }
     let message = ctx
         .arg_str("message")
         .or_else(|| ctx.arg_str("text"))

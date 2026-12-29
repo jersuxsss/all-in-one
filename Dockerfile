@@ -8,6 +8,7 @@ RUN apt-get update \
 
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
+COPY web ./web
 COPY assets ./assets
 
 RUN cargo build --release --locked
@@ -23,6 +24,9 @@ WORKDIR /app
 COPY --from=builder /src/target/release/all-in-one /usr/local/bin/all-in-one
 
 ENV MATADOR_DATA_DIR=/app/data
+ENV DASHBOARD_BIND=0.0.0.0
+ENV DASHBOARD_PORT=28571
+EXPOSE 28571
 VOLUME ["/app/data"]
 
 CMD ["all-in-one"]

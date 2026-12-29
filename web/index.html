@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>All In One — Archivo vivo</title>
+  <meta name="description" content="All In One: el bot todo-en-uno para Matador. 71 comandos, juegos en vivo, herramientas, productividad, imágenes y soporte humano.">
+  <meta name="theme-color" content="#0b0806">
+  <meta property="og:title" content="All In One — Archivo vivo">
+  <meta property="og:description" content="Un solo bot, todo en orden. 71 comandos para Matador.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/academic-lvemc.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body class="is-loading">
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <div class="grain" id="grain" aria-hidden="true"></div>
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <div class="cursor__dot"></div>
+    <div class="cursor__ring"><span class="cursor__label" id="cursor-label"></span></div>
+  </div>
+
+  <div class="preloader" id="preloader" aria-hidden="true">
+    <div class="preloader__top">
+      <span class="mono" id="preloader-top-left">ALL IN ONE — ARCHIVO VIVO</span>
+      <span class="mono">MATADOR · 2026</span>
+    </div>
+    <div class="preloader__center">
+      <div class="preloader__word" id="preloader-word" aria-hidden="true">
+        <span>A</span><span>L</span><span>L</span><span class="preloader__space"></span><span>I</span><span>N</span><span class="preloader__space"></span><span class="serif">O</span><span>N</span><span>E</span>
+      </div>
+      <div class="preloader__sub mono">TODO EN UNO</div>
+    </div>
+    <div class="preloader__bottom">
+      <span class="mono">CARGANDO EL ARCHIVO</span>
+      <span class="preloader__count mono" id="preloader-count">000</span>
+    </div>
+    <div class="preloader__bar"><span id="preloader-bar"></span></div>
+  </div>
+
+  <header class="site-header" id="site-header">
+    <a class="brand" href="#inicio" aria-label="All In One — Inicio">
+      <span class="brand__mark" id="brand-mark">ALL IN ONE</span>
+      <span class="brand__sub mono" id="brand-sub">ARCHIVO VIVO</span>
+    </a>
+    <nav class="desktop-nav" aria-label="Navegación principal">
+      <a href="#manifiesto" data-nav="manifiesto">Manifiesto</a>
+      <a href="#comandos" data-nav="comandos">Comandos</a>
+      <a href="#funciones" data-nav="funciones">Funciones</a>
+      <a href="#soporte" data-nav="soporte">Soporte</a>
+      <a href="#guia" data-nav="guia">Guía</a>
+      <a href="#changelog" data-nav="changelog">Registro</a>
+      <a class="nav-ticket" href="/dashboard" data-cursor="link">Dashboard ↗</a>
+    </nav>
+    <div class="header-actions">
+      <a class="header-link mono" href="/dashboard" data-cursor="link">PANEL</a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Abrir menú">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+    <div class="mobile-menu__inner">
+      <p class="mono">NAVEGACIÓN</p>
+      <nav aria-label="Navegación móvil">
+        <a href="#manifiesto"><span class="mono">01</span> Manifiesto</a>
+        <a href="#comandos"><span class="mono">02</span> Comandos</a>
+        <a href="#funciones"><span class="mono">03</span> Funciones</a>
+        <a href="#soporte"><span class="mono">04</span> Soporte</a>
+        <a href="#guia"><span class="mono">05</span> Guía</a>
+        <a href="#changelog"><span class="mono">06</span> Registro</a>
+      </nav>
+      <a class="mobile-menu__cta" id="mobile-invite" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener"><span>AÑADIR AL SERVIDOR</span><i>↗</i></a>
+      <div class="mobile-menu__foot">
+        <a id="mobile-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener">GitHub ↗</a>
+        <a id="mobile-support" href="#soporte">Soporte ↗</a>
+        <a href="/dashboard">Dashboard ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar"></span></div>
+
+  <div class="offline" id="offline" hidden>
+    <div class="offline__inner">
+      <span class="mono">ALL IN ONE · ARCHIVO VIVO</span>
+      <h1 id="offline-title">Archivo en pausa</h1>
+      <p id="offline-text">El sitio está tomando un respiro. Volvemos enseguida.</p>
+      <a class="btn btn--gold" href="/dashboard"><span>ABRIR DASHBOARD</span><i>↗</i></a>
+    </div>
+  </div>
+
+  <div class="announce" id="announce" hidden>
+    <span class="announce__dot" aria-hidden="true"></span>
+    <span id="announce-text"></span>
+    <a id="announce-link" href="#changelog"><span id="announce-link-label">VER MÁS</span> ↗</a>
+  </div>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="inicio" data-section="inicio">
+      <canvas class="hero__fx" id="hero-fx" aria-hidden="true"></canvas>
+      <div class="hero__texture" aria-hidden="true"></div>
+      <div class="hero__vignette" aria-hidden="true"></div>
+      <div class="hero__inner">
+        <div class="hero__meta mono">
+          <span id="hero-kicker">ARCHIVO VIVO · 2026</span>
+          <span>MATADOR · BOT · ALL IN ONE</span>
+        </div>
+        <div class="hero__stage">
+          <div class="hero__copy">
+            <h1 class="hero__title" aria-label="All In One">
+              <span class="hero__line hero__line--1"><span class="hero__word" id="hero-line-1" data-hero-word>ALL IN</span></span>
+              <span class="hero__line hero__line--2"><span class="hero__clip"><span class="hero__word hero__word--serif" id="hero-line-2" data-hero-word>ONE</span></span><span class="hero__dot" aria-hidden="true"></span><span class="hero__hand" id="hero-hand" aria-hidden="true">todo en un solo bot…</span></span>
+            </h1>
+            <div class="hero__intro">
+              <p class="hero__eyebrow mono" id="hero-eyebrow">HERRAMIENTAS · JUEGOS · PRODUCTIVIDAD · SOPORTE</p>
+              <p class="hero__lede" id="hero-lede">El bot que convierte cualquier servidor de Matador en tu lugar favorito: 71 comandos, juegos en vivo, recordatorios, imágenes y soporte humano.</p>
+            </div>
+            <div class="hero__ctas">
+              <a href="#comandos" class="btn btn--solid" id="hero-primary" data-cursor="link"><span>EXPLORAR COMANDOS</span><i>↓</i></a>
+              <a href="#soporte" class="btn btn--ghost" id="hero-secondary" data-cursor="link"><span>ABRIR SOPORTE</span><i>↗</i></a>
+              <a class="btn btn--gold" id="hero-invite" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener" data-cursor="link"><span>AÑADIR AL SERVIDOR</span><i>↗</i></a>
+            </div>
+          </div>
+          <div class="hero__visual">
+            <figure class="hero__portrait" data-hero-portrait>
+              <div class="hero__portrait-frame">
+                <img src="/assets/logo.png" alt="All In One" fetchpriority="high">
+                <div class="hero__portrait-tint" aria-hidden="true"></div>
+              </div>
+              <figcaption class="hero__portrait-caption mono" id="hero-image-caption">ALL IN ONE · RETRATO OFICIAL</figcaption>
+              <div class="hero__badge" aria-hidden="true">
+                <svg viewBox="0 0 200 200">
+                  <defs><path id="badge-path" d="M 100,100 m -74,0 a 74,74 0 1,1 148,0 a 74,74 0 1,1 -148,0"/></defs>
+                  <text><textPath href="#badge-path" id="badge-text">TODO EN UNO · ALL IN ONE · MATADOR · </textPath></text>
+                </svg>
+                <span class="hero__badge-core" id="hero-badge-core">AIO</span>
+              </div>
+            </figure>
+            <figure class="hero__cover">
+              <div class="hero__cover-inner">
+                <span class="hero__cover-stamp mono">ARCHIVO VIVO</span>
+                <div class="hero__cover-title">TODO<br>EN UNO</div>
+                <ul class="hero__cover-list mono">
+                  <li><span>01</span> /help</li>
+                  <li><span>02</span> /trivia</li>
+                  <li><span>03</span> /poll</li>
+                  <li><span>04</span> /support</li>
+                </ul>
+                <span class="hero__cover-foot mono" id="hero-cover-caption">AIO · 2026</span>
+              </div>
+            </figure>
+          </div>
+        </div>
+        <div class="hero__bottom">
+          <div class="hero__scroll mono"><span id="hero-scroll-label">SCROLL</span><i></i></div>
+          <p class="hero__stats mono" id="hero-stats-line">71 COMANDOS · 7 CATEGORÍAS · SOPORTE HUMANO · CÓDIGO ABIERTO</p>
+        </div>
+        <div class="hero__ticker" id="hero-ticker" aria-hidden="true">
+          <div class="ticker__track" id="ticker-track"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MANIFIESTO -->
+    <section class="manifesto section section--light" id="manifiesto" data-section="manifiesto">
+      <div class="section__inner">
+        <div class="section-head">
+          <span class="section-index mono" id="manifesto-index">01</span>
+          <span class="section-label mono" id="manifesto-label">MANIFIESTO</span>
+          <span class="section-line"></span>
+          <span class="section-meta mono" id="manifesto-meta">TODO EN UNO → TU SERVIDOR</span>
+        </div>
+        <div class="manifesto__grid">
+          <div class="manifesto__lead">
+            <h2 class="manifesto__statement" id="manifesto-title" data-words>Todo era demasiado. <em>Por eso</em> lo volvimos uno.</h2>
+            <div class="manifesto__quote" data-reveal>
+              <p id="manifesto-quote">“Un solo bot, todas las herramientas.”</p>
+              <span class="mono" id="manifesto-author">— ALL IN ONE</span>
+            </div>
+          </div>
+          <div class="manifesto__copy">
+            <p id="manifesto-body-1" data-reveal>All In One nació de una idea simple: que un servidor de Matador no necesite diez bots distintos para estar vivo.</p>
+            <p id="manifesto-body-2" data-reveal>No es una colección de comandos sueltos: es un archivo vivo.</p>
+            <div class="manifesto__signature" data-reveal>
+              <img src="/assets/logo.png" alt="Sello de All In One" loading="lazy">
+              <div>
+                <span class="mono" id="manifesto-signature-title">ARCHIVO VIVO</span>
+                <p id="manifesto-signature-note">Actualizado en tiempo real desde el dashboard.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="manifesto__gallery" aria-label="All In One en imágenes">
+          <p class="manifesto__hand" id="manifesto-hand" aria-hidden="true">todo en un solo bot…</p>
+          <figure class="manifesto__photo manifesto__photo--portrait" data-reveal>
+            <img src="/assets/logo.png" alt="Logo de All In One" loading="lazy">
+            <figcaption class="mono" data-gallery-caption="0">ALL IN ONE · RETRATO OFICIAL</figcaption>
+          </figure>
+          <figure class="manifesto__photo manifesto__photo--poster" data-reveal>
+            <div class="plate plate--poster" aria-hidden="true">
+              <span class="mono">TODO</span>
+              <strong>EN<br>UNO</strong>
+              <em>71 comandos</em>
+            </div>
+            <figcaption class="mono" data-gallery-caption="1">ARCHIVO · TODO EN UNO</figcaption>
+          </figure>
+          <figure class="manifesto__photo manifesto__photo--index" data-reveal>
+            <div class="plate plate--index" aria-hidden="true">
+              <span class="mono">ÍNDICE</span>
+              <ol><li>/help</li><li>/poll</li><li>/trivia</li><li>/weather</li><li>/support</li></ol>
+            </div>
+            <figcaption class="mono" data-gallery-caption="2">71 COMANDOS · 7 CATEGORÍAS</figcaption>
+          </figure>
+          <figure class="manifesto__photo manifesto__photo--support" data-reveal>
+            <div class="plate plate--support" aria-hidden="true">
+              <span class="mono">SOPORTE</span>
+              <strong>PERSONAS<br>PRIMERO</strong>
+              <span class="plate__dot"></span>
+            </div>
+            <figcaption class="mono" data-gallery-caption="3">SOPORTE · PERSONAS PRIMERO</figcaption>
+          </figure>
+        </div>
+        <div class="stats-grid" id="stats-grid" aria-label="Cifras de All In One"></div>
+        <div class="genre-marquee" aria-hidden="true">
+          <div class="genre-marquee__track" id="marquee-track"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMANDOS -->
+    <section class="commands section section--dark" id="comandos" data-section="comandos">
+      <div class="section__inner">
+        <div class="section-head section-head--dark">
+          <span class="section-index mono" id="commands-index">02</span>
+          <span class="section-label mono" id="commands-label">COMANDOS</span>
+          <span class="section-line"></span>
+          <span class="section-meta mono" id="commands-meta">71 COMANDOS · 7 CATEGORÍAS</span>
+        </div>
+        <div class="section-intro">
+          <h2 class="section-title" id="commands-title" data-words>El arsenal completo. <em>Sin letra pequeña.</em></h2>
+          <p class="section-desc" id="commands-desc" data-reveal>Busca por nombre o filtra por categoría. Pulsa cualquier tarjeta para copiar el comando y pégalo en Matador.</p>
+        </div>
+        <div class="commands__toolbar" data-reveal>
+          <label class="search">
+            <span class="mono">BUSCAR</span>
+            <input type="search" id="command-search" placeholder="Buscar comando, categoría o descripción…" autocomplete="off" spellcheck="false">
+          </label>
+          <div class="command-count mono" id="command-count">— comandos</div>
+        </div>
+        <div class="filters" id="command-filters" role="tablist" aria-label="Filtrar por categoría"></div>
+        <div class="top-commands" id="top-commands" hidden></div>
+        <div class="commands-grid" id="commands-grid"></div>
+        <p class="commands-empty mono" id="commands-empty" hidden>No hay comandos que coincidan con tu búsqueda.</p>
+      </div>
+    </section>
+
+    <!-- FUNCIONES -->
+    <section class="features section section--light" id="funciones" data-section="funciones">
+      <div class="section__inner">
+        <div class="section-head">
+          <span class="section-index mono" id="features-index">03</span>
+          <span class="section-label mono" id="features-label">FUNCIONES</span>
+          <span class="section-line"></span>
+          <span class="section-meta mono" id="features-meta">DISEÑADO PARA SER USADO</span>
+        </div>
+        <div class="section-intro">
+          <h2 class="section-title" id="features-title" data-words>Lo que pasa cuando <em>todo</em> encaja.</h2>
+          <p class="section-desc" id="features-desc" data-reveal>Cada categoría está pensada para resolver algo concreto sin que tengas que salir de Matador.</p>
+        </div>
+        <div class="features-grid" id="features-grid"></div>
+        <p class="features__hand" id="features-hand" aria-hidden="true">hecho para durar…</p>
+      </div>
+    </section>
+
+    <!-- SOPORTE -->
+    <section class="support section section--dark" id="soporte" data-section="soporte">
+      <div class="section__inner">
+        <div class="section-head section-head--dark">
+          <span class="section-index mono" id="support-index">04</span>
+          <span class="section-label mono" id="support-label">SOPORTE</span>
+          <span class="section-line"></span>
+          <span class="section-meta mono" id="support-meta">PERSONAS, NO FORMULARIOS</span>
+        </div>
+        <div class="section-intro">
+          <h2 class="section-title" id="support-title" data-words>Cuando algo falla, <em>aparecemos.</em></h2>
+          <p class="section-desc" id="support-desc" data-reveal>Un servidor de soporte con canales claros, guías fijadas y tickets privados para que nada se pierda.</p>
+        </div>
+        <div class="support__grid">
+          <div class="support__card" data-reveal>
+            <span class="support__kicker mono" id="support-server-label">SERVIDOR DE SOPORTE</span>
+            <h3 id="support-card-title">All In One Support</h3>
+            <p id="support-card-text">¿Necesitas ayuda, encontraste un bug o tienes una idea? Entra al servidor de soporte, abre un ticket o curiosea el código.</p>
+            <div class="support__actions">
+              <a class="btn btn--gold" id="support-cta" href="#" target="_blank" rel="noopener" data-cursor="link"><span>UNIRSE AL SOPORTE</span><i>↗</i></a>
+              <a class="btn btn--ghost" id="support-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener" data-cursor="link"><span>VER CÓDIGO EN GITHUB</span><i>↗</i></a>
+            </div>
+            <div class="support__status mono" id="tickets-status"><span></span> TICKETS ACTIVOS</div>
+          </div>
+          <div class="support__side">
+            <div class="support__ticket" data-reveal>
+              <span class="mono">TICKETS PRIVADOS</span>
+              <h3 id="support-ticket-title">¿Necesitas ayuda con algo concreto?</h3>
+              <p id="support-ticket-text">Desde #support puedes abrir un ticket privado. Se crea un hilo solo para ti y el equipo de soporte, con permisos a medida, para hablar con calma.</p>
+            </div>
+            <ol class="steps" id="support-steps"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GUÍA / FAQ -->
+    <section class="faq section section--light" id="guia" data-section="guia">
+      <div class="section__inner">
+        <div class="section-head">
+          <span class="section-index mono" id="faq-index">05</span>
+          <span class="section-label mono" id="faq-label">GUÍA</span>
+          <span class="section-line"></span>
+          <span class="section-meta mono" id="faq-meta">PREGUNTAS FRECUENTES</span>
+        </div>
+        <div class="section-intro">
+          <h2 class="section-title" id="faq-title" data-words>Todo lo que querías saber. <em>Y más.</em></h2>
+          <p class="section-desc" id="faq-desc" data-reveal>Las respuestas rápidas a las dudas más habituales antes de escribirnos.</p>
+        </div>
+        <div class="faq__layout">
+          <div class="faq-list" id="faq-list"></div>
+          <p class="faq__hand" id="faq-hand" aria-hidden="true">preguntas, respuestas…</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHANGELOG -->
+    <section class="changelog section section--dark" id="changelog" data-section="changelog">
+      <div class="section__inner">
+        <div class="section-head section-head--dark">
+          <span class="section-index mono" id="changelog-index">06</span>
+          <span class="section-label mono" id="changelog-label">REGISTRO</span>
+          <span class="section-line"></span>
+          <span class="section-meta mono" id="changelog-meta">ÚLTIMAS VERSIONES</span>
+        </div>
+        <div class="section-intro">
+          <h2 class="section-title" id="changelog-title" data-words>Cada versión deja <em>huella.</em></h2>
+          <p class="section-desc" id="changelog-desc" data-reveal>Un repaso breve a lo que ha cambiado últimamente. El historial completo vive en GitHub.</p>
+        </div>
+        <div class="changelog-list" id="changelog-list"></div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta section section--light" id="comunidad">
+      <div class="section__inner">
+        <div class="cta__inner" data-reveal>
+          <span class="mono" id="cta-kicker">EL SIGUIENTE CAPÍTULO</span>
+          <h2 id="cta-title">Tu servidor merece <em>estar en orden.</em></h2>
+          <p id="cta-text">Añade All In One en menos de un minuto o entra al dashboard para ajustar cada detalle de su web y su comportamiento.</p>
+          <div class="cta__actions">
+            <a class="btn btn--solid" id="cta-primary" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener" data-cursor="link"><span>AÑADIR ALL IN ONE</span><i>↗</i></a>
+            <a class="btn btn--ghost-dark" href="/dashboard" data-cursor="link"><span id="cta-secondary-label">ABRIR EL DASHBOARD</span><i>↗</i></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <div class="site-footer__brand">
+        <span class="site-footer__mark" id="footer-mark">ALL IN ONE</span>
+        <span class="mono" id="footer-sub">ARCHIVO VIVO</span>
+      </div>
+      <p class="site-footer__note" id="footer-note">All In One · un solo bot para que tu servidor de Matador tenga de todo.</p>
+      <div class="site-footer__links">
+        <a href="#comandos">Comandos</a>
+        <a href="#soporte">Soporte</a>
+        <a id="footer-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener">GitHub ↗</a>
+        <a href="/dashboard">Dashboard ↗</a>
+      </div>
+      <div class="site-footer__bottom mono">
+        <span id="footer-credit">Iker (jersuxs) · MIT</span>
+        <span>© <span id="footer-year">2026</span> ALL IN ONE</span>
+      </div>
+    </div>
+    <div class="site-footer__giant" aria-hidden="true" id="footer-giant">ALL IN ONE</div>
+  </footer>
+
+  <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

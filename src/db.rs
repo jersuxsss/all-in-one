@@ -4,6 +4,7 @@ use crate::store::{
 };
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -155,7 +156,30 @@ CREATE TABLE IF NOT EXISTS wyr_votes (
     votes INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (question_id, option)
 );
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
 "#;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AuditEntry {
+    pub id: i64,
+    pub actor: String,
+    pub action: String,
+    pub detail: String,
+    pub created_at: i64,
+}
 
 #[derive(Clone)]
 pub struct Db {
@@ -1018,6 +1042,60 @@ impl Db {
         }
         Ok(out)
     }
+
+    // ---------- settings & audit ----------
+
+    pub async fn get_setting(&self, key: &str) -> Result<Option<String>> {
+        let conn = self.conn.lock().await;
+        let value = conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = ?1",
+                params![key],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value)
+    }
+
+    pub async fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        let conn = self.conn.lock().await;
+        conn.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+            params![key, value, chrono::Utc::now().timestamp()],
+        )?;
+        Ok(())
+    }
+
+    pub async fn add_audit(&self, actor: &str, action: &str, detail: &str) -> Result<()> {
+        let conn = self.conn.lock().await;
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, detail, created_at) VALUES (?1, ?2, ?3, ?4)",
+            params![actor, action, detail, chrono::Utc::now().timestamp()],
+        )?;
+        Ok(())
+    }
+
+    pub async fn list_audit(&self, limit: i64) -> Result<Vec<AuditEntry>> {
+        let conn = self.conn.lock().await;
+        let mut stmt = conn.prepare(
+            "SELECT id, actor, action, detail, created_at FROM audit_log ORDER BY id DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit.clamp(1, 500)], |row| {
+            Ok(AuditEntry {
+                id: row.get(0)?,
+                actor: row.get(1)?,
+                action: row.get(2)?,
+                detail: row.get(3)?,
+                created_at: row.get(4)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
 }
 
 fn map_reminder(row: &rusqlite::Row<'_>) -> rusqlite::Result<Reminder> {
@@ -1392,6 +1470,36 @@ mod tests {
         assert_eq!(db.pending_reminders("u").await.unwrap().len(), 1);
         assert_eq!(db.list_todos("u").await.unwrap().len(), 1);
         assert_eq!(db.get_stat("commands_run").await.unwrap(), 12);
+        cleanup(&path).await;
+    }
+
+    #[tokio::test]
+    async fn settings_and_audit_round_trip() {
+        let path = temp_path("settings");
+        let db = Db::open(&path).await.unwrap();
+        assert!(db.get_setting("site_config").await.unwrap().is_none());
+        db.set_setting("site_config", "{\"ok\":true}")
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_setting("site_config").await.unwrap().as_deref(),
+            Some("{\"ok\":true}")
+        );
+        db.set_setting("site_config", "{\"ok\":false}")
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_setting("site_config").await.unwrap().as_deref(),
+            Some("{\"ok\":false}")
+        );
+        db.add_audit("admin", "login", "ok").await.unwrap();
+        db.add_audit("admin", "config_update", "site, bot")
+            .await
+            .unwrap();
+        let entries = db.list_audit(10).await.unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].action, "config_update");
+        assert_eq!(entries[1].actor, "admin");
         cleanup(&path).await;
     }
 }

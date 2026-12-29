@@ -111,6 +111,10 @@ impl Ctx {
     }
 
     async fn decorate(&self, payload: MessagePayload) -> MessagePayload {
+        let site = self.bot.site_config().await;
+        if !site.bot.support_button_enabled {
+            return payload;
+        }
         let url = self.bot.support_url().await;
         payload.with_support(&url)
     }

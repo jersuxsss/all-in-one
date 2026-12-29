@@ -72,6 +72,7 @@ pub mod zodiac;
 
 use crate::ctx::Ctx;
 use crate::model::CommandOptionDef;
+use crate::siteconfig::SiteConfig;
 use crate::ui::{AMBER, BLUE, BRAND, GREEN, MessagePayload, PURPLE, TEAL, error_card};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -147,6 +148,18 @@ impl Category {
             Category::Lookups => {
                 "Live weather, encyclopedia, dictionary, currency, crypto, countries, GitHub, recipes, earthquakes and IP lookups."
             }
+        }
+    }
+
+    pub fn label_es(self) -> &'static str {
+        match self {
+            Category::Core => "Esenciales",
+            Category::Tools => "Herramientas",
+            Category::Interactive => "Interactivos",
+            Category::QuickFun => "Diversión rápida",
+            Category::Productivity => "Productividad",
+            Category::Text => "Texto e idioma",
+            Category::Lookups => "Consultas",
         }
     }
 
@@ -277,8 +290,19 @@ pub fn find(name: &str) -> Option<CommandSpec> {
         .find(|c| c.name.eq_ignore_ascii_case(name))
 }
 
-pub fn registrations() -> Vec<Value> {
-    all().iter().map(|c| c.registration()).collect()
+pub fn registrations_with(site: &SiteConfig) -> Vec<Value> {
+    all()
+        .iter()
+        .filter(|c| !site.command_disabled(c.name))
+        .map(|c| {
+            let mut reg = c.registration();
+            let about = site.command_about(c.name, c.about);
+            if about != c.about {
+                reg["about"] = Value::String(about);
+            }
+            reg
+        })
+        .collect()
 }
 
 pub async fn dispatch_component(ctx: Ctx) -> Result<()> {

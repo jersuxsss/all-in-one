@@ -16,7 +16,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/rust-1.94%2B-orange.svg?logo=rust&logoColor=white" alt="Rust 1.94+">
   <img src="https://img.shields.io/badge/commands-71-ff69b4.svg" alt="71 commands">
-  <img src="https://img.shields.io/badge/tests-72%20passing-brightgreen.svg" alt="72 tests passing">
+  <img src="https://img.shields.io/badge/tests-80%20passing-brightgreen.svg" alt="80 tests passing">
+  <img src="https://img.shields.io/badge/website%20%26%20dashboard-port%2028571-d9a441.svg" alt="Website and dashboard on port 28571">
 </p>
 
 ---
@@ -26,6 +27,7 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
 ## Table of contents
 
 - [Screenshots](#screenshots)
+- [Website and dashboard](#website-and-dashboard)
 - [Highlights](#highlights)
 - [Commands](#commands)
   - [Core](#core)
@@ -41,6 +43,7 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
   - [Invite the bot](#invite-the-bot)
   - [Environment variables](#environment-variables)
 - [Deployment](#deployment)
+  - [Website and dashboard on port 28571](#website-and-dashboard-on-port-28571)
   - [systemd](#systemd)
   - [supervisor](#supervisor)
   - [Docker](#docker)
@@ -106,6 +109,47 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
     </td>
   </tr>
 </table>
+
+## Website and dashboard
+
+All In One ships with a public editorial website and a private, fully configurable dashboard served by the same binary on **port 28571** (production: [nl-ams01.altare.global:28571](http://nl-ams01.altare.global:28571)).
+
+- **Public site** — `/` — an «Archivo Vivo» editorial page with hero, manifesto, live stats, searchable command archive, features, support, FAQ, changelog and call to action. Its colors, copy, sections, lists, announcement, ticker and links are all editable from the dashboard and update live without rebuilding.
+- **Dashboard** — `/dashboard` — protected by an admin password (first-run setup on `/dashboard`, stored as a salted hash in SQLite). Manage:
+  - **Overview**: live stats, servers, bot/gateway status, top commands and recent audit activity.
+  - **Site**: identity, meta tags, hero, ticker, footer and offline screen.
+  - **Commands**: enable/disable any of the 71 commands and override its description; saving syncs with Matador automatically.
+  - **Support & tickets**: support button toggle, ticket system toggle, support server/channel/role IDs, invite, GitHub and public URLs, ticket copy and maintenance mode.
+  - **Content**: announcement, manifesto, stats cards, features, support steps, FAQ, changelog and CTA — with structured editors for every list.
+  - **Appearance**: 12-color palette, grain, custom cursor, preloader, ticker and animations, with live preview.
+  - **Security**: change password, inspect session state and sign out.
+  - **Audit log**: every login, config change, sync and password change is recorded.
+- **Live bot integration**: maintenance mode, disabled commands, command descriptions, support button, ticket toggles, ticket prefix/copy and support links all take effect without restarting the bot. Support invite URLs are refreshed when the support configuration changes.
+- **Local preview**: `cargo run -- --web-only` serves the website and dashboard without connecting the gateway or registering commands, using `data/` for its database. Set `DASHBOARD_PORT` to choose another port.
+
+### Dashboard environment variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DASHBOARD_PORT` | `28571` | TCP port for the website and dashboard. |
+| `DASHBOARD_BIND` | `0.0.0.0` | Bind address. Use `127.0.0.1` behind a reverse proxy. |
+| `DASHBOARD_PASSWORD` | — | Optional bootstrap admin password. If unset, configure it on the first visit to `/dashboard` (recommended). Once a password is saved from the dashboard, the stored hash takes precedence. |
+
+### Website and dashboard on port 28571
+
+The server listens on `0.0.0.0:28571` by default. Make sure the port is allowed by your firewall / container mapping:
+
+```bash
+# Docker
+docker run -d --name all-in-one --env-file .env -p 28571:28571 -v all-in-one-data:/app/data --restart unless-stopped all-in-one
+
+# firewall example (ufw)
+sudo ufw allow 28571/tcp
+```
+
+On first visit open `http://<host>:28571/dashboard`, create the admin password and save the configuration. The public site is at `http://<host>:28571/`.
+
+> **Altare sandboxes:** Altare only forwards ports listed in the sandbox's **Network** section. Add an allocation for the port you listen on (the default is `28571`); if Altare assigns a different port, set `DASHBOARD_PORT` to that number in the process environment or `.env` and restart the bot.
 
 ## Highlights
 
@@ -262,9 +306,10 @@ On startup the bot:
 
 1. Authenticates with `GET /api/v1/bot`.
 2. Opens (or creates) the SQLite database at `data/allinone.db` and migrates any legacy `data/store.json`.
-3. Registers its 71 commands with `PUT /api/v1/apps/{app}/commands`.
+3. Registers its 71 commands with `PUT /api/v1/apps/{app}/commands` (respecting disabled commands and custom descriptions from the dashboard).
 4. Opens the gateway WebSocket at `/api/v1/gateway` and waits for `READY`.
 5. Starts the reminder scheduler.
+6. Starts the public website and dashboard on port `28571` (`/` and `/dashboard`).
 
 ### Invite the bot
 
@@ -287,6 +332,9 @@ https://matador.chat/authorize?client_id=<your_app_id>&scope=bot+commands&permis
 | `MATADOR_DATA_DIR` | no | Where `allinone.db` and debug logs live. Defaults to `data`. |
 | `MATADOR_DEBUG_EVENTS` | no | Set to `1` to append raw `INTERACTION` events to `data/events.jsonl`. |
 | `RUST_LOG` | no | Log filter, defaults to `info,all_in_one=debug`. |
+| `DASHBOARD_PORT` | no | Website/dashboard port, defaults to `28571`. |
+| `DASHBOARD_BIND` | no | Website/dashboard bind address, defaults to `0.0.0.0`. |
+| `DASHBOARD_PASSWORD` | no | Optional bootstrap admin password; otherwise set it on first visit to `/dashboard`. |
 
 ## Deployment
 
@@ -361,12 +409,13 @@ sudo supervisorctl status all-in-one
 docker build -t all-in-one .
 docker run -d --name all-in-one \
   --env-file .env \
+  -p 28571:28571 \
   -v all-in-one-data:/app/data \
   --restart unless-stopped \
   all-in-one
 ```
 
-The image builds the release binary in a Rust stage and ships it on `debian:bookworm-slim` with `ca-certificates`. Data is stored in the `/app/data` volume.
+The image builds the release binary in a Rust stage and ships it on `debian:bookworm-slim` with `ca-certificates`, exposing port `28571`. Data is stored in the `/app/data` volume.
 
 ## Project layout
 
@@ -387,8 +436,10 @@ The image builds the release binary in a Rust stage and ships it on `debian:book
 │   ├── api.rs                 # REST client: bot info, commands, messages, interactions
 │   ├── gateway.rs             # WebSocket loop: ping/pong, reconnect, event dispatch
 │   ├── bot.rs                 # Shared state, READY cache, event and interaction routing
+│   ├── siteconfig.rs          # Configurable site/bot/appearance/content model, defaults and validation
+│   ├── web.rs                 # Embedded website + dashboard server, auth, public/admin APIs
 │   ├── ctx.rs                 # Interaction context passed to every command handler
-│   ├── db.rs                  # SQLite layer: schema, queries, stats, legacy migration
+│   ├── db.rs                  # SQLite layer: schema, queries, settings, audit log, stats, legacy migration
 │   ├── store.rs               # Data models: polls, reminders, todos, notes, trivia, RPS, stats
 │   ├── model.rs               # Serde models: users, servers, channels, cards, interactions…
 │   ├── ui.rs                  # MessagePayload and card/button/menu builders + palette
@@ -466,6 +517,12 @@ The image builds the release binary in a Rust stage and ships it on `debian:book
 │       ├── recipe.rs          # /recipe (TheMealDB)
 │       ├── earthquake.rs      # /earthquake (USGS)
 │       └── ip.rs              # /ip (ipwho.is)
+├── web/                       # Public site and dashboard assets embedded in the binary
+│   ├── index.html             # Public editorial website
+│   ├── dashboard.html         # Admin dashboard
+│   ├── css/                   # site.css + dashboard.css
+│   ├── js/                    # site.js + dashboard.js
+│   └── assets/fonts/          # Design fonts served by the embedded server
 ├── .env.example               # Configuration template
 ├── .gitignore
 ├── CHANGELOG.md
@@ -539,6 +596,8 @@ Back up `data/allinone.db` if you care about polls, reminders, notes and leaderb
 | `blackjack_sessions` | Active blackjack deck, player hand and dealer hand |
 | `guess_sessions` | Active number-guessing target and attempts |
 | `wyr_votes` | Would You Rather vote counts per question and option |
+| `settings` | Persisted dashboard configuration (`site_config`) and salted admin password hash |
+| `audit_log` | Dashboard login, config update, command sync and password change history |
 
 The database uses WAL mode and is written immediately on every change, so state survives restarts and crashes.
 
@@ -550,7 +609,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The test suite covers calculators and parsers, game rules (including the tic-tac-toe minimax bot), database round-trips, utilities, snowflake timestamps and image rendering. CI runs formatting, Clippy, tests and a release build on Linux and Windows.
+The test suite (80 tests) covers calculators and parsers, game rules (including the tic-tac-toe minimax bot), database round-trips, settings/audit persistence, site configuration validation, password hashing, utilities, snowflake timestamps and image rendering. CI runs formatting, Clippy, tests and a release build on Linux and Windows.
 
 ## Contributing
 
@@ -582,6 +641,7 @@ Please do not report security vulnerabilities in public issues. See [SECURITY.md
 - Never commit `.env`; it contains your bot token and client secret.
 - `data/` is runtime state and is git-ignored.
 - If a token is ever exposed, reset it in the Matador developer portal immediately.
+- The dashboard admin password is stored as a salted SHA-256 hash in SQLite; sessions are in-memory bearer tokens valid for 7 days. Use HTTPS (a reverse proxy) when exposing port 28571 publicly, and keep the dashboard password private.
 
 ## License
 

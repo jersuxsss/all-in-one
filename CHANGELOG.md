@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
+### Added
+
+- **Public website** at `/` on port `28571` (`nl-ams01.altare.global:28571`) following the «Archivo Vivo» editorial design: hero with animated canvas, manifesto, live stats, searchable command archive with category filters and copy-to-clipboard, features, support section, FAQ accordion, changelog timeline, CTA, ticker, marquees, custom cursor, preloader and grain.
+- **Configurable dashboard** at `/dashboard`: first-run password setup, login with bearer sessions, live overview, site editor, command manager, support/ticket/maintenance settings, structured content editors (announcement, stats, features, steps, FAQ, changelog), appearance editor with 12-color palette and live preview, password change and audit log.
+- **Dynamic bot integration**: settings persisted in SQLite (`settings` and `audit_log` tables) and applied live — maintenance mode, disabled commands, custom command descriptions, support button toggle, ticket toggle and copy, ticket prefix, support server/channel/role IDs, support invite, GitHub URL and public URL.
+- Public API (`/api/public/site`, `/api/public/config`, `/api/health`) and authenticated admin API (`/api/admin/config`, `/api/admin/overview`, `/api/admin/defaults`, `/api/admin/audit`, `/api/admin/password`, `/api/admin/commands/sync`).
+- Command registration now respects disabled commands and custom descriptions from the dashboard, and saving command changes syncs with Matador automatically.
+- Security hardening: salted password hashing, login throttling, 7-day sessions, security headers and a strict Content Security Policy; embedded site/dashboard assets with no external dependencies.
+- `--web-only` preview mode for local website/dashboard development without the gateway or command sync.
+- New tests for site config validation, settings/audit persistence and password hashing (80 tests total).
+- Dockerfile copies `web/` and exposes port `28571`; README and `.env.example` document `DASHBOARD_PORT`, `DASHBOARD_BIND` and `DASHBOARD_PASSWORD`.
+
+### Changed
+
+- Support command and ticket system read their copy, prefix and IDs from the dashboard configuration.
+- `/help`, `/about`, `/stats` and command responses reflect enabled commands, custom descriptions and the support button toggle.
+- Bumped version to `0.3.0`.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
@@ -62,7 +82,8 @@ First public release.
 - Expanded `/stats`, `/ping`, `/userinfo`, `/serverinfo`, `/members` and `/invite` with more detail and actions.
 - Formatted the codebase with `rustfmt` and made it clean under `cargo clippy --all-targets -- -D warnings`.
 
-[Unreleased]: https://github.com/jersuxsss/all-in-one/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/jersuxsss/all-in-one/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/jersuxsss/all-in-one/releases/tag/v0.3.0
 [0.2.0]: https://github.com/jersuxsss/all-in-one/releases/tag/v0.2.0
 [0.1.1]: https://github.com/jersuxsss/all-in-one/releases/tag/v0.1.1
 [0.1.0]: https://github.com/jersuxsss/all-in-one/releases/tag/v0.1.0

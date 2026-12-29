@@ -7,9 +7,11 @@ mod db;
 mod gateway;
 mod image;
 mod model;
+mod siteconfig;
 mod store;
 mod ui;
 mod util;
+mod web;
 
 use anyhow::{Context, Result};
 use api::Api;
@@ -123,6 +125,7 @@ async fn main() -> Result<()> {
         println!("wrote samples to {}", dir.display());
         return Ok(());
     }
+    let web_only = std::env::args().any(|arg| arg == "--web-only");
     dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -135,17 +138,37 @@ async fn main() -> Result<()> {
 
     let config = Config::from_env()?;
     let api = Api::new(&config.base_url, &config.token)?;
-    let info = api
-        .get_bot()
-        .await
-        .context("could not reach Matador with MATADOR_TOKEN")?;
+    let info = if web_only {
+        let app_id = config
+            .app_id
+            .clone()
+            .unwrap_or_else(|| "130667383365828608".to_string());
+        model::BotInfo {
+            id: app_id.clone(),
+            bot: model::User {
+                id: app_id,
+                username: "allinone".to_string(),
+                name: "All In One".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    } else {
+        api.get_bot()
+            .await
+            .context("could not reach Matador with MATADOR_TOKEN")?
+    };
     let app_id = config.app_id.clone().unwrap_or_else(|| info.id.clone());
-    info!(
-        "authenticated as {} (@{}) · app {}",
-        info.bot.display_name(),
-        info.bot.handle(),
-        app_id
-    );
+    if web_only {
+        info!("web-only preview mode · app {app_id} (gateway and command sync disabled)");
+    } else {
+        info!(
+            "authenticated as {} (@{}) · app {}",
+            info.bot.display_name(),
+            info.bot.handle(),
+            app_id
+        );
+    }
 
     let db_path = config.data_dir.join("allinone.db");
     let db = Db::open(&db_path)
@@ -153,19 +176,28 @@ async fn main() -> Result<()> {
         .with_context(|| format!("opening SQLite database {}", db_path.display()))?;
     info!("SQLite database ready at {}", db_path.display());
 
-    let bot = Arc::new(Bot::new(config, api, db, app_id, info).await);
+    let bot = Arc::new(Bot::new(config, api, db, app_id, info, web_only).await);
     bot.migrate_legacy_store().await;
 
-    let registrations = commands::registrations();
-    match bot.api.register_commands(&bot.app_id, &registrations).await {
-        Ok(list) => {
-            let names: Vec<String> = list.iter().map(|c| format!("/{}", c.name)).collect();
-            info!("registered {} command(s): {}", list.len(), names.join(", "));
+    if !web_only {
+        let site = bot.site_config().await;
+        let registrations = commands::registrations_with(&site);
+        match bot.api.register_commands(&bot.app_id, &registrations).await {
+            Ok(list) => {
+                let names: Vec<String> = list.iter().map(|c| format!("/{}", c.name)).collect();
+                info!("registered {} command(s): {}", list.len(), names.join(", "));
+            }
+            Err(err) => warn!("could not register commands: {err:#}"),
         }
-        Err(err) => warn!("could not register commands: {err:#}"),
+        tokio::spawn(commands::remind::run(bot.clone()));
     }
+    tokio::spawn(web::serve(bot.clone()));
 
-    tokio::spawn(commands::remind::run(bot.clone()));
+    if web_only {
+        info!("web-only preview running; press Ctrl+C to stop");
+        let _ = tokio::signal::ctrl_c().await;
+        return Ok(());
+    }
 
     tokio::select! {
         _ = gateway::run(bot.clone()) => {}

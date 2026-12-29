@@ -24,27 +24,41 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
         let uptime = ctx.bot.started_at.elapsed().as_secs() as i64;
         let servers = ctx.bot.servers.read().await.len();
         let support_url = ctx.bot.support_url().await;
-        let github = ctx.bot.config.github_url.clone();
-        let card = Card::new("✨ About All In One")
+        let github = ctx.bot.github_url().await;
+        let site = ctx.bot.site_config().await;
+        let enabled = all()
+            .into_iter()
+            .filter(|spec| !site.command_disabled(spec.name))
+            .count();
+        let public_url = site.bot.public_url.clone();
+        let mut card = Card::new("✨ About All In One")
             .text("All In One is your all-in-one companion for Matador: server insights, profiles, calculators, converters, games, live polls, reminders, notes, images and live lookups — everything you need in one polished bot.")
             .color(BRAND)
             .field("Version", env!("CARGO_PKG_VERSION"))
-            .field("Commands", all().len().to_string())
+            .field("Commands", enabled.to_string())
             .field("Uptime", format_duration(uptime))
             .field("Servers", servers.to_string())
             .field("Support server", &support_url)
-            .field("GitHub", &github)
+            .field("GitHub", &github);
+        if !public_url.is_empty() {
+            card = card.field("Web", &public_url);
+        }
+        card = card
             .field("License", "MIT")
             .field("Author", "Iker (jersuxs)")
             .field("Invite", ctx.bot.invite_url())
             .footer("All In One · made for Matador");
-        ctx.reply(MessagePayload::new().card(card).buttons(vec![
+        let mut buttons = vec![
             Button::action("help:page:0", "📚 Help"),
             Button::link("➕ Invite All In One", ctx.bot.invite_url()),
             Button::link("🆘 Support server", &support_url),
             Button::link("⭐ GitHub", &github),
-        ]))
-        .await?;
+        ];
+        if !public_url.is_empty() {
+            buttons.push(Button::link("🌐 Web", &public_url));
+        }
+        ctx.reply(MessagePayload::new().card(card).buttons(buttons))
+            .await?;
         Ok(())
     })
 }

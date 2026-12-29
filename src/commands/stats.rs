@@ -37,6 +37,11 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
     let count = |table: &str| counts.get(table).copied().unwrap_or(0).to_string();
     let uptime = ctx.bot.started_at.elapsed().as_secs() as i64;
     let servers = ctx.bot.servers.read().await.len();
+    let site = ctx.bot.site_config().await;
+    let enabled_commands = crate::commands::all()
+        .into_iter()
+        .filter(|spec| !site.command_disabled(spec.name))
+        .count();
     let top_text = if top.is_empty() {
         "No commands yet".to_string()
     } else {
@@ -50,10 +55,7 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
         .color(BLUE)
         .field("Uptime", format_duration(uptime))
         .field("Servers", servers.to_string())
-        .field(
-            "Commands available",
-            crate::commands::all().len().to_string(),
-        )
+        .field("Commands available", enabled_commands.to_string())
         .field("Commands run", stat("commands_run"))
         .field("Interactions", stat("interactions"))
         .field("Messages sent", stat("messages_sent"))

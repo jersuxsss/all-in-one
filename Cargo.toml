@@ -1,10 +1,10 @@
 [package]
 name = "all-in-one"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.94"
 authors = ["Iker (jersuxs)"]
-description = "All In One — a feature-rich all-in-one bot for Matador with 71 commands, games, tools, support tickets and generated images"
+description = "All In One — a feature-rich all-in-one bot for Matador with 71 commands, games, tools, support tickets, generated images, a public website and a fully configurable dashboard"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/jersuxsss/all-in-one"
@@ -13,6 +13,7 @@ categories = ["command-line-utilities"]
 
 [dependencies]
 ab_glyph = "0.2.33"
+axum = "0.8"
 anyhow = "1.0.105"
 base64 = "0.23.1"
 chrono = { version = "0.4.46", features = ["serde"] }

@@ -4,6 +4,7 @@ use crate::config::Config;
 use crate::ctx::Ctx;
 use crate::db::Db;
 use crate::model::{BotInfo, Channel, Interaction, Member, Server, User};
+use crate::siteconfig::SiteConfig;
 use crate::store::Store;
 use crate::ui::{MessagePayload, error_card};
 use anyhow::Result;
@@ -41,11 +42,20 @@ pub struct Bot {
     pub me: RwLock<Option<User>>,
     pub servers: RwLock<HashMap<String, Server>>,
     pub gateway: RwLock<GatewayInfo>,
+    pub web_only: bool,
+    site: RwLock<SiteConfig>,
     support_invite_cache: RwLock<Option<(String, i64)>>,
 }
 
 impl Bot {
-    pub async fn new(config: Config, api: Api, db: Db, app_id: String, info: BotInfo) -> Self {
+    pub async fn new(
+        config: Config,
+        api: Api,
+        db: Db,
+        app_id: String,
+        info: BotInfo,
+        web_only: bool,
+    ) -> Self {
         let http = reqwest::Client::builder()
             .user_agent(concat!("AllInOneBot/", env!("CARGO_PKG_VERSION")))
             .timeout(std::time::Duration::from_secs(15))
@@ -55,6 +65,37 @@ impl Bot {
             None
         } else {
             Some(info.bot)
+        };
+        let env_defaults = || {
+            let mut site = SiteConfig::default();
+            site.bot.support_server_id = config.support_server_id.clone();
+            site.bot.support_channel_id = config.support_channel_id.clone();
+            site.bot.support_role_id = config.support_role_id.clone();
+            if let Some(invite) = &config.support_invite {
+                site.bot.support_invite = invite.clone();
+            }
+            site.bot.github_url = config.github_url.clone();
+            site
+        };
+        let site = match db.get_setting("site_config").await {
+            Ok(Some(raw)) => match serde_json::from_str::<SiteConfig>(&raw) {
+                Ok(mut stored) => match stored.validate() {
+                    Ok(()) => stored,
+                    Err(err) => {
+                        tracing::warn!("stored site_config is invalid ({err}); using defaults");
+                        env_defaults()
+                    }
+                },
+                Err(err) => {
+                    tracing::warn!("could not parse stored site_config ({err}); using defaults");
+                    env_defaults()
+                }
+            },
+            Ok(None) => env_defaults(),
+            Err(err) => {
+                tracing::warn!("could not read site_config ({err:#}); using defaults");
+                env_defaults()
+            }
         };
         Self {
             config,
@@ -66,8 +107,35 @@ impl Bot {
             me: RwLock::new(me),
             servers: RwLock::new(HashMap::new()),
             gateway: RwLock::new(GatewayInfo::default()),
+            web_only,
+            site: RwLock::new(site),
             support_invite_cache: RwLock::new(None),
         }
+    }
+
+    pub async fn site_config(&self) -> SiteConfig {
+        self.site.read().await.clone()
+    }
+
+    pub async fn replace_site_config(&self, config: SiteConfig) -> Result<()> {
+        let raw = serde_json::to_string(&config)?;
+        self.db.set_setting("site_config", &raw).await?;
+        *self.site.write().await = config;
+        *self.support_invite_cache.write().await = None;
+        Ok(())
+    }
+
+    pub async fn github_url(&self) -> String {
+        let site = self.site.read().await;
+        if !site.bot.github_url.trim().is_empty() {
+            site.bot.github_url.clone()
+        } else {
+            self.config.github_url.clone()
+        }
+    }
+
+    pub async fn public_url(&self) -> String {
+        self.site.read().await.bot.public_url.clone()
     }
 
     pub fn invite_url(&self) -> String {
@@ -78,8 +146,15 @@ impl Bot {
     }
 
     pub async fn support_url(&self) -> String {
+        let site = self.site.read().await.clone();
+        if !site.bot.support_invite.trim().is_empty() {
+            return site.bot.support_invite.clone();
+        }
         if let Some(url) = &self.config.support_invite {
             return url.clone();
+        }
+        if self.web_only {
+            return format!("{}/servers/invites/q3qVMxRzyG", self.config.base_url);
         }
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -90,9 +165,13 @@ impl Bot {
         {
             return url;
         }
-        let server_id = &self.config.support_server_id;
+        let server_id = if !site.bot.support_server_id.trim().is_empty() {
+            site.bot.support_server_id.clone()
+        } else {
+            self.config.support_server_id.clone()
+        };
         let mut chosen: Option<(String, i64)> = None;
-        if let Ok(value) = self.api.list_server_invites(server_id).await
+        if let Ok(value) = self.api.list_server_invites(&server_id).await
             && let Some(items) = value.as_array()
         {
             for item in items {
@@ -108,7 +187,7 @@ impl Bot {
             }
         }
         if chosen.is_none() {
-            match self.api.create_server_invite(server_id).await {
+            match self.api.create_server_invite(&server_id).await {
                 Ok(value) => {
                     let code = value.get("code").and_then(|v| v.as_str()).unwrap_or("");
                     let expires = value
@@ -360,6 +439,22 @@ impl Bot {
             "" => name.contains(':') && commands::find(&name).is_none(),
             _ => false,
         };
+        let site = self.site_config().await;
+        if site.bot.maintenance_mode {
+            let allowed = site.bot.maintenance_allow_support
+                && (name == "support" || name.starts_with("ticket:"));
+            if !allowed {
+                let card = error_card("🛠️ Maintenance", &site.bot.maintenance_message);
+                let result = ctx
+                    .reply_private(MessagePayload::new().card(card))
+                    .await
+                    .map(|_| ());
+                if let Err(err) = result {
+                    tracing::error!("interaction {kind}/{name} maintenance reply failed: {err:#}");
+                }
+                return Ok(());
+            }
+        }
         let result = if kind == "form" {
             commands::dispatch_form(ctx).await
         } else if is_component {
@@ -367,12 +462,21 @@ impl Bot {
         } else if kind == "suggest" {
             Ok(())
         } else if let Some(spec) = commands::find(&name) {
-            let _ = self.db.bump_stat("commands_run", 1).await;
-            let _ = self
-                .db
-                .bump_command(spec.name, chrono::Utc::now().timestamp())
-                .await;
-            (spec.handler)(ctx).await
+            if site.command_disabled(spec.name) {
+                ctx.reply_private(MessagePayload::new().card(error_card(
+                    "Command disabled",
+                    "This command is temporarily disabled. Run /help to see what is available.",
+                )))
+                .await
+                .map(|_| ())
+            } else {
+                let _ = self.db.bump_stat("commands_run", 1).await;
+                let _ = self
+                    .db
+                    .bump_command(spec.name, chrono::Utc::now().timestamp())
+                    .await;
+                (spec.handler)(ctx).await
+            }
         } else if name.contains(':') {
             commands::dispatch_component(ctx).await
         } else {
