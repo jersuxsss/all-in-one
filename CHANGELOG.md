@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-30
+
+### Fixed
+
+- Matador server icons and profile avatars now resolve to `{MATADOR_URL}/api/v1/media/{id}` with the `u-` prefix stripped, matching Matador's media endpoint. Dashboard server cards display real icons and Matador OAuth sessions show the signed-in user's avatar.
+- Updated media normalization tests for the real Matador icon format.
+- Bumped version to `0.4.2`.
+
 ## [0.4.1] - 2026-12-30
 
 ### Fixed

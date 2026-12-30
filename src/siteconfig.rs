@@ -828,7 +828,7 @@ impl Default for Content {
     fn default() -> Self {
         Self {
             notice_enabled: true,
-            notice_text: "Version v0.4.1 is live: a fresh Signal Deck design and Matador sign-in are here.".into(),
+            notice_text: "Version v0.4.2 is live: a fresh Signal Deck design and Matador sign-in are here.".into(),
             notice_link_label: "READ THE LOG".into(),
             notice_link_href: "#changelog".into(),
             manifesto_index: "01".into(),
@@ -989,6 +989,15 @@ impl Default for Content {
             changelog_title: "Every release leaves a *mark.*".into(),
             changelog_desc: "A quick look at what changed lately. Full history lives on GitHub.".into(),
             changelog: vec![
+                ChangelogItem {
+                    version: "v0.4.2".into(),
+                    date: "2026-12-30".into(),
+                    title: "Matador server icons and avatars".into(),
+                    items: vec![
+                        "Server icons and Matador profile avatars now load from the correct Matador media endpoint.".into(),
+                        "Dashboard server cards show real server icons instead of blank placeholders.".into(),
+                    ],
+                },
                 ChangelogItem {
                     version: "v0.4.1".into(),
                     date: "2026-12-30".into(),

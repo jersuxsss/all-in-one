@@ -1109,10 +1109,11 @@ fn normalize_media(base_url: &str, value: &str) -> String {
     }
     let base = base_url.trim_end_matches('/');
     if value.starts_with('/') {
-        format!("{base}{value}")
-    } else {
-        format!("{base}/media/{value}")
+        return format!("{base}{value}");
     }
+    let id = value.strip_prefix("u-").unwrap_or(value);
+    let id = id.strip_prefix("media/").unwrap_or(id);
+    format!("{base}/api/v1/media/{id}")
 }
 
 async fn load_matador_admin_ids(state: &WebState) -> Vec<String> {
@@ -1283,7 +1284,10 @@ async fn matador_callback(
             display_name
         },
         username,
-        avatar: value_string(&me, &["picture", "avatar"]),
+        avatar: normalize_media(
+            state.bot.config.base_url.trim_end_matches('/'),
+            &value_string(&me, &["picture", "avatar"]),
+        ),
         email: value_string(&me, &["email"]),
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token,
@@ -1749,8 +1753,12 @@ mod tests {
         assert!(!has_admin_permissions("4"));
         assert!(!has_admin_permissions("nope"));
         assert_eq!(
+            normalize_media("https://matador.chat", "u-abc"),
+            "https://matador.chat/api/v1/media/abc"
+        );
+        assert_eq!(
             normalize_media("https://matador.chat", "media/abc"),
-            "https://matador.chat/media/media/abc"
+            "https://matador.chat/api/v1/media/abc"
         );
         assert_eq!(
             normalize_media("https://matador.chat/", "/media/abc"),
