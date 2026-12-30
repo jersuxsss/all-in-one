@@ -1,6 +1,8 @@
 use crate::bot::Bot;
 use crate::commands;
-use crate::siteconfig::{ServerConfig, SiteConfig};
+use crate::siteconfig::{
+    ServerConfig, SiteConfig, TicketSettings, VerificationSettings, WelcomeSettings,
+};
 use axum::extract::{DefaultBodyLimit, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -1441,6 +1443,12 @@ struct ServerConfigBody {
     disabled_commands: Vec<String>,
     #[serde(default)]
     command_about: HashMap<String, String>,
+    #[serde(default)]
+    verification: VerificationSettings,
+    #[serde(default)]
+    welcome: WelcomeSettings,
+    #[serde(default)]
+    tickets: TicketSettings,
 }
 
 fn valid_server_id(server_id: &str) -> bool {
@@ -1496,6 +1504,42 @@ async fn user_server_config_get(
             })
         })
         .collect();
+    let (channels, roles) = {
+        let servers = state.bot.servers.read().await;
+        match servers.get(server_id) {
+            Some(server) => {
+                let mut channels: Vec<Value> = server
+                    .channels
+                    .iter()
+                    .filter(|channel| {
+                        channel.kind != "category"
+                            && channel.kind != "thread"
+                            && !channel.name.trim().is_empty()
+                    })
+                    .map(|channel| {
+                        json!({"id": channel.id, "name": channel.name, "kind": channel.kind})
+                    })
+                    .collect();
+                channels.sort_by(|a, b| {
+                    a.get("name")
+                        .and_then(Value::as_str)
+                        .cmp(&b.get("name").and_then(Value::as_str))
+                });
+                let mut roles: Vec<Value> = server
+                    .roles
+                    .iter()
+                    .map(|role| json!({"id": role.id, "name": role.name}))
+                    .collect();
+                roles.sort_by(|a, b| {
+                    a.get("name")
+                        .and_then(Value::as_str)
+                        .cmp(&b.get("name").and_then(Value::as_str))
+                });
+                (channels, roles)
+            }
+            None => (Vec::new(), Vec::new()),
+        }
+    };
     let server_name = server_display_name(&state, &session, server_id).await;
     json_response(
         StatusCode::OK,
@@ -1504,6 +1548,11 @@ async fn user_server_config_get(
             "server_name": server_name,
             "disabled_commands": config.disabled_commands,
             "command_about": config.command_about,
+            "verification": config.verification,
+            "welcome": config.welcome,
+            "tickets": config.tickets,
+            "channels": channels,
+            "roles": roles,
             "commands": commands,
         }),
     )
@@ -1531,6 +1580,9 @@ async fn user_server_config_put(
     let mut config = ServerConfig {
         disabled_commands: body.disabled_commands,
         command_about: body.command_about,
+        verification: body.verification,
+        welcome: body.welcome,
+        tickets: body.tickets,
     };
     if let Err(message) = config.validate() {
         return json_error(StatusCode::BAD_REQUEST, &message);
@@ -1556,6 +1608,9 @@ async fn user_server_config_put(
             "server_name": server_name,
             "disabled_commands": config.disabled_commands,
             "command_about": config.command_about,
+            "verification": config.verification,
+            "welcome": config.welcome,
+            "tickets": config.tickets,
         }),
     )
 }

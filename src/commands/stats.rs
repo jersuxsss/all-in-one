@@ -54,7 +54,8 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
             .collect::<Vec<_>>()
             .join(" · ")
     };
-    let card = Card::new("📈 All In One Stats")
+    let public_url = site.bot.public_url.trim().to_string();
+    let mut card = Card::new("📈 All In One Stats")
         .text("Live usage numbers for All In One.")
         .color(BLUE)
         .field("Uptime", format_duration(uptime))
@@ -81,11 +82,18 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
         .field("Would You Rather votes", wyr_votes.to_string())
         .field("Top commands", top_text)
         .footer("All In One · stats");
-    MessagePayload::new().card(card).buttons(vec![
+    if !public_url.is_empty() {
+        card = card.field("Web", &public_url);
+    }
+    let mut buttons = vec![
         Button::action("stats:refresh", "🔄 Refresh"),
         Button::action("leaderboard:trivia", "🏆 Leaderboard"),
         Button::action("help:page:0", "ℹ️ Help"),
-    ])
+    ];
+    if !public_url.is_empty() {
+        buttons.push(Button::link("🌐 Web", &public_url));
+    }
+    MessagePayload::new().card(card).buttons(buttons)
 }
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {

@@ -670,13 +670,13 @@ impl Default for SiteInfo {
             brand_mark: "ALL IN ONE".into(),
             brand_sub: "SIGNAL DECK".into(),
             meta_title: "All In One — One bot. Everything.".into(),
-            meta_description: "All In One is the everything-bot for Matador: 71 commands, live games, reminders, generated images, lookups and human support, all in one place.".into(),
-            hero_kicker: "MATADOR BOT · 71 COMMANDS · OPEN SOURCE".into(),
+            meta_description: "All In One is the everything-bot for Matador: 74 commands, configurable verification, welcome messages, per-server tickets, live games, reminders, generated images, lookups and human support, all in one place.".into(),
+            hero_kicker: "MATADOR BOT · 74 COMMANDS · OPEN SOURCE".into(),
             hero_line_1: "ONE BOT.".into(),
             hero_line_2: "EVERYTHING.".into(),
             hero_hand: "one bot, zero clutter…".into(),
-            hero_eyebrow: "TOOLS · GAMES · PRODUCTIVITY · SUPPORT".into(),
-            hero_lede: "All In One turns any Matador server into your favorite place to be: 71 commands, live games, reminders, generated images, live lookups and real human support.".into(),
+            hero_eyebrow: "TOOLS · GAMES · VERIFICATION · TICKETS · SUPPORT".into(),
+            hero_lede: "All In One turns any Matador server into your favorite place to be: 74 commands, configurable verification, welcome messages, per-server tickets, live games, reminders, generated images, live lookups and real human support.".into(),
             hero_primary_label: "EXPLORE COMMANDS".into(),
             hero_primary_href: "#commands".into(),
             hero_secondary_label: "OPEN SUPPORT".into(),
@@ -687,9 +687,12 @@ impl Default for SiteInfo {
             hero_image_caption: "ALL IN ONE · SIGNAL CORE".into(),
             hero_cover_caption: "DECK 01 · 2026".into(),
             hero_scroll_label: "SCROLL TO EXPLORE".into(),
-            hero_stats_line: "71 COMMANDS · 7 CATEGORIES · HUMAN SUPPORT · OPEN SOURCE".into(),
+            hero_stats_line: "74 COMMANDS · 7 CATEGORIES · VERIFICATION · TICKETS · OPEN SOURCE".into(),
             ticker: vec![
-                "71 COMMANDS".into(),
+                "74 COMMANDS".into(),
+                "VERIFICATION".into(),
+                "WELCOME MESSAGES".into(),
+                "TICKETS".into(),
                 "TOOLS".into(),
                 "LIVE GAMES".into(),
                 "REMINDERS".into(),
@@ -828,7 +831,7 @@ impl Default for Content {
     fn default() -> Self {
         Self {
             notice_enabled: true,
-            notice_text: "Version v0.5.0 is live: the owner deck for Iker and a user deck with per-server configuration for everyone else.".into(),
+            notice_text: "Version v0.6.0 is live: verification levels, welcome messages, per-server tickets and the new /website command, all configurable from the dashboard.".into(),
             notice_link_label: "READ THE LOG".into(),
             notice_link_href: "#changelog".into(),
             manifesto_index: "01".into(),
@@ -845,7 +848,8 @@ impl Default for Content {
             gallery_captions: vec![
                 "ALL IN ONE · SIGNAL CORE".into(),
                 "SIGNAL DECK · 2026".into(),
-                "71 COMMANDS · 7 CATEGORIES".into(),
+                "74 COMMANDS · 7 CATEGORIES".into(),
+                "VERIFICATION · WELCOME · TICKETS".into(),
                 "SUPPORT · PEOPLE FIRST".into(),
             ],
             manifesto_marquee: vec![
@@ -882,7 +886,7 @@ impl Default for Content {
             ],
             commands_index: "02".into(),
             commands_label: "COMMANDS".into(),
-            commands_meta: "71 COMMANDS · 7 CATEGORIES".into(),
+            commands_meta: "74 COMMANDS · 7 CATEGORIES".into(),
             commands_title: "The full arsenal. *No fine print.*".into(),
             commands_desc: "Search by name or filter by category. Click any card to copy the command and paste it in Matador.".into(),
             commands_placeholder: "Search commands, categories or descriptions…".into(),
@@ -915,12 +919,17 @@ impl Default for Content {
                     text: "Profiles, leaderboards, quotes, QR codes, colors, wanted posters and achievements generated instantly.".into(),
                 },
                 FeatureItem {
-                    tag: "05 · SUPPORT".into(),
+                    tag: "05 · SERVER SYSTEMS".into(),
+                    title: "Verification, welcomes and tickets.".into(),
+                    text: "Three verification levels from one-click to image captcha, custom welcome cards and per-server ticket panels with staff roles, all tuned in the dashboard.".into(),
+                },
+                FeatureItem {
+                    tag: "06 · SUPPORT".into(),
                     title: "Real people behind the bot.".into(),
                     text: "A support server, private tickets and a team that reads every suggestion.".into(),
                 },
                 FeatureItem {
-                    tag: "06 · OPEN SOURCE".into(),
+                    tag: "07 · OPEN SOURCE".into(),
                     title: "Transparent by design.".into(),
                     text: "MIT license, public code on GitHub and a community that helps improve it every week.".into(),
                 },
@@ -964,11 +973,15 @@ impl Default for Content {
                 },
                 FaqItem {
                     question: "How do I add it to my server?".into(),
-                    answer: "Press any Add to Matador button on this page, approve the permissions and pick your server. Your 71 commands are ready in seconds.".into(),
+                    answer: "Press any Add to Matador button on this page, approve the permissions and pick your server. Your 74 commands are ready in seconds.".into(),
                 },
                 FaqItem {
                     question: "Is it free?".into(),
                     answer: "Yes. All In One is free and open source under the MIT license. There are no paid tiers and no ads.".into(),
+                },
+                FaqItem {
+                    question: "Can I configure verification, welcome messages and tickets for my server?".into(),
+                    answer: "Yes. Sign in to the dashboard, open Configure and pick a server you manage. You can enable verification with three challenge levels, set a verified role and channel, customize the welcome message and configure a ticket panel with its own staff role, prefix and copy. Changes apply immediately.".into(),
                 },
                 FaqItem {
                     question: "How do I open a support ticket?".into(),
@@ -989,6 +1002,17 @@ impl Default for Content {
             changelog_title: "Every release leaves a *mark.*".into(),
             changelog_desc: "A quick look at what changed lately. Full history lives on GitHub.".into(),
             changelog: vec![
+                ChangelogItem {
+                    version: "v0.6.0".into(),
+                    date: "2026-12-30".into(),
+                    title: "Verification, welcomes, tickets and website links".into(),
+                    items: vec![
+                        "New /website command plus website, dashboard and GitHub links across bot embeds.".into(),
+                        "Per-server verification with three levels: one-click, math challenge and image captcha, with /verify and automatic prompts on join.".into(),
+                        "Custom welcome cards and per-server ticket panels with /ticketpanel, staff roles, prefixes and messages.".into(),
+                        "Dashboard Configure now includes Verification, Welcome and Tickets for every server you manage, plus a Server setup view for the owner.".into(),
+                    ],
+                },
                 ChangelogItem {
                     version: "v0.5.0".into(),
                     date: "2026-12-30".into(),
@@ -1143,11 +1167,77 @@ pub struct CommandSettings {
     pub about: HashMap<String, String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct VerificationSettings {
+    pub enabled: bool,
+    pub level: u8,
+    pub role_id: String,
+    pub channel_id: String,
+    pub message: String,
+}
+
+impl Default for VerificationSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            level: 2,
+            role_id: String::new(),
+            channel_id: String::new(),
+            message: "Welcome {user}! Complete the verification below to unlock **{server}**."
+                .into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct WelcomeSettings {
+    pub enabled: bool,
+    pub channel_id: String,
+    pub message: String,
+}
+
+impl Default for WelcomeSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            channel_id: String::new(),
+            message: "Welcome {user} to **{server}**! You are member #{member_count}.".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct TicketSettings {
+    pub enabled: bool,
+    pub staff_role_id: String,
+    pub prefix: String,
+    pub welcome: String,
+    pub closed_message: String,
+}
+
+impl Default for TicketSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            staff_role_id: String::new(),
+            prefix: "ticket-".into(),
+            welcome: "Hi {username}, thanks for reaching out! Describe your issue with as much detail as you can — a member of the staff team will be with you soon.".into(),
+            closed_message: "This ticket has been closed. If you need more help, open a new ticket.".into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct ServerConfig {
     pub disabled_commands: Vec<String>,
     pub command_about: HashMap<String, String>,
+    pub verification: VerificationSettings,
+    pub welcome: WelcomeSettings,
+    pub tickets: TicketSettings,
 }
 
 impl ServerConfig {
@@ -1197,6 +1287,67 @@ impl ServerConfig {
             about.insert(name, text.to_string());
         }
         self.command_about = about;
+        self.verification.level = self.verification.level.clamp(1, 3);
+        self.verification.role_id = self.verification.role_id.trim().to_string();
+        self.verification.channel_id = self.verification.channel_id.trim().to_string();
+        check_len(
+            &self.verification.role_id,
+            64,
+            "verification.role_id",
+            false,
+        )?;
+        check_len(
+            &self.verification.channel_id,
+            64,
+            "verification.channel_id",
+            false,
+        )?;
+        check_len(
+            &self.verification.message,
+            500,
+            "verification.message",
+            false,
+        )?;
+        self.welcome.channel_id = self.welcome.channel_id.trim().to_string();
+        check_len(&self.welcome.channel_id, 64, "welcome.channel_id", false)?;
+        check_len(&self.welcome.message, 500, "welcome.message", false)?;
+        self.tickets.staff_role_id = self.tickets.staff_role_id.trim().to_string();
+        check_len(
+            &self.tickets.staff_role_id,
+            64,
+            "tickets.staff_role_id",
+            false,
+        )?;
+        let prefix: String = self
+            .tickets
+            .prefix
+            .trim()
+            .to_lowercase()
+            .chars()
+            .map(|ch| {
+                if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+                    ch
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        let prefix = prefix.trim_matches('-').to_string();
+        self.tickets.prefix = if prefix.is_empty() {
+            "ticket-".to_string()
+        } else if prefix.ends_with('-') {
+            prefix
+        } else {
+            format!("{prefix}-")
+        };
+        check_len(&self.tickets.prefix, 32, "tickets.prefix", true)?;
+        check_len(&self.tickets.welcome, 500, "tickets.welcome", false)?;
+        check_len(
+            &self.tickets.closed_message,
+            500,
+            "tickets.closed_message",
+            false,
+        )?;
         Ok(())
     }
 }
@@ -1471,10 +1622,35 @@ mod tests {
                 ("bad".into(), "Ignored".into()),
                 ("ping".into(), "   ".into()),
             ]),
+            verification: VerificationSettings {
+                enabled: true,
+                level: 9,
+                role_id: " 123 ".into(),
+                channel_id: " 456 ".into(),
+                message: "Verify {user}".into(),
+            },
+            welcome: WelcomeSettings {
+                enabled: true,
+                channel_id: " 789 ".into(),
+                message: "Welcome {user}".into(),
+            },
+            tickets: TicketSettings {
+                enabled: true,
+                staff_role_id: " 42 ".into(),
+                prefix: " Help Desk ".into(),
+                welcome: "Hi {username}".into(),
+                closed_message: "Closed".into(),
+            },
         };
         server.validate().unwrap();
         assert_eq!(server.disabled_commands, vec!["trivia".to_string()]);
         assert_eq!(server.command_about.len(), 2);
+        assert_eq!(server.verification.level, 3);
+        assert_eq!(server.verification.role_id, "123");
+        assert_eq!(server.verification.channel_id, "456");
+        assert_eq!(server.welcome.channel_id, "789");
+        assert_eq!(server.tickets.staff_role_id, "42");
+        assert_eq!(server.tickets.prefix, "help-desk-");
         assert!(server.merged_disabled(&site, "ping"));
         assert!(server.merged_disabled(&site, "trivia"));
         assert!(!server.merged_disabled(&site, "help"));

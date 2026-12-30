@@ -43,6 +43,7 @@ pub struct Bot {
     pub servers: RwLock<HashMap<String, Server>>,
     pub gateway: RwLock<GatewayInfo>,
     pub web_only: bool,
+    pub verification: RwLock<HashMap<String, crate::systems::VerificationChallenge>>,
     site: RwLock<SiteConfig>,
     support_invite_cache: RwLock<Option<(String, i64)>>,
 }
@@ -124,6 +125,7 @@ impl Bot {
             servers: RwLock::new(HashMap::new()),
             gateway: RwLock::new(GatewayInfo::default()),
             web_only,
+            verification: RwLock::new(HashMap::new()),
             site: RwLock::new(site),
             support_invite_cache: RwLock::new(None),
         }
@@ -359,17 +361,23 @@ impl Bot {
                 if let Ok(member) = serde_json::from_value::<Member>(member_value)
                     && let Some(server_id) = server_id
                 {
-                    let mut servers = self.servers.write().await;
-                    if let Some(server) = servers.get_mut(&server_id) {
-                        if let Some(existing) = server
-                            .members
-                            .iter_mut()
-                            .find(|m| m.user.id == member.user.id)
-                        {
-                            *existing = member;
-                        } else {
-                            server.members.push(member);
+                    let joined_member = (t == "MEMBER_JOIN").then(|| member.clone());
+                    {
+                        let mut servers = self.servers.write().await;
+                        if let Some(server) = servers.get_mut(&server_id) {
+                            if let Some(existing) = server
+                                .members
+                                .iter_mut()
+                                .find(|m| m.user.id == member.user.id)
+                            {
+                                *existing = member;
+                            } else {
+                                server.members.push(member);
+                            }
                         }
+                    }
+                    if let Some(member) = joined_member {
+                        crate::systems::on_member_join(self, &server_id, &member).await;
                     }
                 }
                 Ok(())

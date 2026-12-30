@@ -22,7 +22,9 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
     Box::pin(async move {
         let url = ctx.bot.invite_url();
         let support_url = ctx.bot.support_url().await;
-        let card = Card::new("➕ Invite All In One")
+        let site = ctx.bot.site_config().await;
+        let public_url = site.bot.public_url.trim().trim_end_matches('/').to_string();
+        let mut card = Card::new("➕ Invite All In One")
             .text(format!(
                 "Add All In One to your server and unlock {} commands — insights, tools, games, polls, reminders and more.",
                 all().len()
@@ -37,12 +39,20 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
                 "View channels, send messages, embed links, attach files, read history and manage messages",
             )
             .footer("All In One · invite");
-        ctx.reply(MessagePayload::new().card(card).buttons(vec![
+        if !public_url.is_empty() {
+            card = card.field("Website", &public_url);
+            card = card.field("Dashboard", format!("{public_url}/dashboard"));
+        }
+        let mut buttons = vec![
             Button::link("➕ Open invite link", url),
             Button::link("🆘 Support server", &support_url),
             Button::action("help:page:0", "ℹ️ Help"),
-        ]))
-        .await?;
+        ];
+        if !public_url.is_empty() {
+            buttons.push(Button::link("🌐 Website", &public_url));
+        }
+        ctx.reply(MessagePayload::new().card(card).buttons(buttons))
+            .await?;
         Ok(())
     })
 }

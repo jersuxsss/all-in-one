@@ -64,8 +64,10 @@ pub mod trivia;
 pub mod userinfo;
 pub mod uuid;
 pub mod vaporwave;
+pub mod verify;
 pub mod wanted;
 pub mod weather;
+pub mod website;
 pub mod wiki;
 pub mod wouldyourather;
 pub mod zodiac;
@@ -209,6 +211,9 @@ pub fn all() -> Vec<CommandSpec> {
         about::spec(),
         invite::spec(),
         support::spec(),
+        support::panel_spec(),
+        verify::spec(),
+        website::spec(),
         stats::spec(),
         serverinfo::spec(),
         userinfo::spec(),
@@ -373,6 +378,7 @@ pub async fn dispatch_component(ctx: Ctx) -> Result<()> {
         "recipe" => recipe::on_component(ctx).await,
         "earthquake" => earthquake::on_component(ctx).await,
         "ticket" => support::on_component(ctx).await,
+        "verify" => crate::systems::on_verify_component(ctx).await,
         _ => {
             ctx.reply_private(MessagePayload::new().card(error_card(
                 "This control is no longer active",
@@ -385,10 +391,30 @@ pub async fn dispatch_component(ctx: Ctx) -> Result<()> {
 }
 
 pub async fn dispatch_form(ctx: Ctx) -> Result<()> {
+    if ctx.interaction.name.starts_with("verify:") {
+        return crate::systems::on_verify_form(ctx).await;
+    }
     match ctx.interaction.name.as_str() {
         "feedback" => help::on_feedback(ctx).await,
         "todo_add" => todo::on_form(ctx).await,
         "note_add" => note::on_form(ctx).await,
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn registers_expected_command_count_without_duplicates() {
+        let specs = all();
+        assert_eq!(specs.len(), 74);
+        let names: HashSet<String> = specs.iter().map(|spec| spec.name.to_string()).collect();
+        assert_eq!(names.len(), specs.len());
+        for expected in ["website", "verify", "ticketpanel"] {
+            assert!(names.contains(expected), "missing command {expected}");
+        }
     }
 }

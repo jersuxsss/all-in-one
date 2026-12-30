@@ -60,7 +60,7 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
     let specs = enabled_specs(&site, &server_config);
     let server_count = ctx.bot.servers.read().await.len();
 
-    let intro = Card::new(format!("✨ {}", site.site.site_name))
+    let mut intro = Card::new(format!("✨ {}", site.site.site_name))
         .text("Everything you need in one bot — server insights, tools, games, live polls, reminders, notes, images and more.")
         .color(BRAND)
         .field("Commands", format!("{} ready to use", specs.len()))
@@ -68,6 +68,10 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
         .field("Version", env!("CARGO_PKG_VERSION"))
         .field("Prefix", "/")
         .footer("All In One · your all-in-one companion");
+    let public_url = site.bot.public_url.trim().to_string();
+    if !public_url.is_empty() {
+        intro = intro.field("Web", &public_url);
+    }
 
     let mut directory = Card::new(format!(
         "📚 {} · Page {}/{}",

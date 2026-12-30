@@ -107,6 +107,7 @@
         <button type="button" class="nav-item" data-view-btn="appearance" data-admin-only><span class="mono">07</span><span>Appearance</span></button>
         <button type="button" class="nav-item" data-view-btn="security" data-admin-only><span class="mono">08</span><span>Security</span></button>
         <button type="button" class="nav-item" data-view-btn="audit" data-admin-only><span class="mono">09</span><span>Audit</span></button>
+        <button type="button" class="nav-item" data-view-btn="configure" data-admin-only><span class="mono">10</span><span>Server setup</span></button>
       </nav>
       <div class="sidebar__foot">
         <div class="sidebar__user" id="sidebar-user" hidden>
@@ -244,13 +245,13 @@
           </div>
         </section>
 
-        <!-- USER CONFIGURATION -->
-        <section class="view" data-view="configure" data-user-only>
+        <!-- SERVER CONFIGURATION -->
+        <section class="view" data-view="configure">
           <div class="view-head">
             <div>
               <span class="mono">03 · SERVER CONFIGURATION</span>
               <h2>Make All In One fit your server.</h2>
-              <p>Choose a server you manage. These overrides only change how the bot behaves in that server — global settings stay with the owner.</p>
+              <p>Choose a server to configure verification, welcome messages, tickets and commands. These overrides only affect that server — global settings stay with the owner.</p>
             </div>
             <div class="view-head__actions">
               <button type="button" class="btn btn--gold" id="user-config-save" disabled><span>SAVE SERVER SETTINGS</span><i>⌘S</i></button>
@@ -269,6 +270,56 @@
               <div class="d-card__body" style="padding-top:18px">
                 <label class="field"><span>SERVER YOU MANAGE</span><select id="user-config-server"></select></label>
                 <p class="mono muted" id="user-config-server-meta" style="margin:0;font-size:9px;line-height:1.6"></p>
+              </div>
+            </div>
+
+            <div class="panel" id="user-systems-panel">
+              <div class="panel__head">
+                <span class="mono">SERVER SYSTEMS</span>
+                <span class="mono muted" id="user-systems-status">—</span>
+              </div>
+              <div class="d-card">
+                <div class="d-card__body" style="padding-top:18px">
+                  <div class="panel__head" style="margin-bottom:0">
+                    <span class="mono">01 · VERIFICATION</span>
+                    <span class="mono muted">Levels 1–3</span>
+                  </div>
+                  <label class="switch-row"><input type="checkbox" data-user-config-toggle="verification.enabled"><span class="switch"></span><span><strong>Verification enabled</strong><small>Greet new members in the verification channel and unlock the server with a verified role.</small></span></label>
+                  <div class="d-grid">
+                    <label class="field"><span>VERIFICATION LEVEL</span><select data-user-config-bind="verification.level"><option value="1">Level 1 · One-click button</option><option value="2">Level 2 · Math challenge</option><option value="3">Level 3 · Image captcha</option></select></label>
+                    <label class="field"><span>VERIFIED ROLE</span><select id="user-config-verification-role" data-user-config-bind="verification.role_id"></select></label>
+                    <label class="field"><span>VERIFICATION CHANNEL</span><select id="user-config-verification-channel" data-user-config-bind="verification.channel_id"></select></label>
+                    <label class="field field--full"><span>VERIFICATION MESSAGE</span><textarea rows="2" maxlength="500" data-user-config-bind="verification.message" placeholder="Welcome {user}! Complete the verification below to unlock {server}."></textarea></label>
+                  </div>
+                </div>
+              </div>
+              <div class="d-card">
+                <div class="d-card__body" style="padding-top:18px">
+                  <div class="panel__head" style="margin-bottom:0">
+                    <span class="mono">02 · WELCOME MESSAGE</span>
+                    <span class="mono muted">{user} · {server} · {member_count}</span>
+                  </div>
+                  <label class="switch-row"><input type="checkbox" data-user-config-toggle="welcome.enabled"><span class="switch"></span><span><strong>Welcome new members</strong><small>Send a welcome card when someone joins the server.</small></span></label>
+                  <div class="d-grid">
+                    <label class="field"><span>WELCOME CHANNEL</span><select id="user-config-welcome-channel" data-user-config-bind="welcome.channel_id"></select></label>
+                    <label class="field field--full"><span>WELCOME MESSAGE</span><textarea rows="2" maxlength="500" data-user-config-bind="welcome.message" placeholder="Welcome {user} to {server}! You are member #{member_count}."></textarea></label>
+                  </div>
+                </div>
+              </div>
+              <div class="d-card" style="margin-bottom:0">
+                <div class="d-card__body" style="padding-top:18px">
+                  <div class="panel__head" style="margin-bottom:0">
+                    <span class="mono">03 · TICKETS</span>
+                    <span class="mono muted">/ticketpanel</span>
+                  </div>
+                  <label class="switch-row"><input type="checkbox" data-user-config-toggle="tickets.enabled"><span class="switch"></span><span><strong>Tickets enabled in this server</strong><small>Run /ticketpanel in a channel to post a button that opens private ticket threads.</small></span></label>
+                  <div class="d-grid">
+                    <label class="field"><span>STAFF ROLE (CAN SEE AND CLOSE TICKETS)</span><select id="user-config-ticket-role" data-user-config-bind="tickets.staff_role_id"></select></label>
+                    <label class="field"><span>TICKET PREFIX</span><input type="text" maxlength="32" data-user-config-bind="tickets.prefix" placeholder="ticket-"></label>
+                    <label class="field field--full"><span>TICKET WELCOME MESSAGE</span><textarea rows="2" maxlength="500" data-user-config-bind="tickets.welcome" placeholder="Hi {username}, thanks for reaching out!"></textarea></label>
+                    <label class="field field--full"><span>TICKET CLOSED MESSAGE</span><textarea rows="2" maxlength="500" data-user-config-bind="tickets.closed_message" placeholder="This ticket has been closed."></textarea></label>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -347,7 +398,7 @@
             <summary><span class="d-card__num mono">C</span><span>Ticker, footer & offline</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field field--full"><span>TICKER (ONE PHRASE PER LINE)</span><textarea data-bind-list="site.ticker" rows="8" placeholder="71 COMMANDS&#10;TOOLS&#10;LIVE GAMES"></textarea></label>
+                <label class="field field--full"><span>TICKER (ONE PHRASE PER LINE)</span><textarea data-bind-list="site.ticker" rows="8" placeholder="74 COMMANDS&#10;VERIFICATION&#10;TICKETS"></textarea></label>
                 <label class="field field--full"><span>FOOTER NOTE</span><textarea data-bind="site.footer_note" rows="2" maxlength="400"></textarea></label>
                 <label class="field"><span>FOOTER CREDIT</span><input type="text" data-bind="site.footer_credit" maxlength="160"></label>
                 <label class="field"><span>OFFLINE TITLE</span><input type="text" data-bind="site.offline_title" maxlength="120"></label>

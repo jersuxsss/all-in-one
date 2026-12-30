@@ -5,8 +5,8 @@
 <h1 align="center">All In One</h1>
 
 <p align="center">
-  <strong>71 commands. One fast, self-contained bot for <a href="https://matador.chat">Matador</a>.</strong><br>
-  Server insights, profiles, calculators, games, polls, reminders, notes, live lookups and generated images — all in one place.
+  <strong>74 commands. One fast, self-contained bot for <a href="https://matador.chat">Matador</a>.</strong><br>
+  Verification with three challenge levels, welcome messages, per-server ticket panels, server insights, profiles, calculators, games, polls, reminders, notes, live lookups and generated images — all in one place.
 </p>
 
 <p align="center">
@@ -19,8 +19,8 @@
   <a href="https://matador.chat/servers/invites/q3qVMxRzyG"><img src="https://img.shields.io/badge/Matador-Support%20server-fc2673.svg" alt="Support server"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/rust-1.94%2B-orange.svg?logo=rust&logoColor=white" alt="Rust 1.94+">
-  <img src="https://img.shields.io/badge/commands-71-ff69b4.svg" alt="71 commands">
-  <img src="https://img.shields.io/badge/tests-91%20passing-brightgreen.svg" alt="91 tests passing">
+  <img src="https://img.shields.io/badge/commands-74-ff69b4.svg" alt="74 commands">
+  <img src="https://img.shields.io/badge/tests-95%20passing-brightgreen.svg" alt="95 tests passing">
   <a href="https://jersuxstudios.podu.dev"><img src="https://img.shields.io/badge/website-jersuxstudios.podu.dev-c6f36b.svg" alt="Website"></a>
   <a href="https://jersuxstudios.podu.dev/dashboard"><img src="https://img.shields.io/badge/dashboard-Command%20Deck-48e5d5.svg" alt="Dashboard"></a>
 </p>
@@ -123,17 +123,17 @@ All In One ships with an English-only public website and a private, fully config
 - **Dashboard** — `/dashboard` — sign in with **Matador OAuth2** (Authorization Code + PKCE) or with the admin password (first-run setup on `/dashboard`, stored as a salted hash in SQLite). Manage:
   - **Overview**: live stats, bot/gateway status, top commands and recent audit activity.
   - **Servers**: every server the bot can see, the servers your Matador account belongs to, which ones already have the bot and one-click invite links for the rest.
-  - **Configure** (normal users): pick a server you own or administer, enable/disable commands for that server and override command descriptions. Per-server overrides apply immediately to commands and `/help` without changing global settings.
+  - **Configure / Server setup**: pick a server to tune **Verification** (enable, level 1 one-click / level 2 math challenge / level 3 image captcha, verified role, channel and message), **Welcome messages** (channel and template), **Tickets** (enable, staff role, prefix, welcome and closed messages) and **Commands** (enable/disable commands and override descriptions). Channel and role pickers are populated from the bot cache, templates support `{user}`, `{username}`, `{server}` and `{member_count}`, and every override applies only to that server. Normal Matador users see Configure for servers they own or administer; the owner also gets a **Server setup** nav entry covering every server the bot can see.
   - **Site**: identity, meta tags, hero, ticker, footer and offline screen.
-  - **Commands**: enable/disable any of the 71 commands and override its description; saving syncs with Matador automatically.
+  - **Commands**: enable/disable any of the 74 commands and override its description; saving syncs with Matador automatically.
   - **Support & tickets**: support button toggle, ticket system toggle, support server/channel/role IDs, invite, GitHub and public URLs, ticket copy and maintenance mode.
   - **Content**: notice bar, manifesto, stats cards, features, support steps, FAQ, changelog and CTA — with structured editors for every list.
   - **Appearance**: 12-color palette, grain, custom cursor, preloader, ticker and animations, with live preview.
   - **Security**: change password, inspect session state and sign out.
   - **Audit log**: every login, config change, sync and password change is recorded.
-- **Owner and user decks**: Matador user `130666920088174592` (override with `DASHBOARD_OWNER_ID`) always gets the full owner/admin menu. Other Matador accounts get the normal user menu: Overview, Servers and Configure for servers they own or administer (Matador owner or admin permission bit). Password sessions remain an owner/admin fallback.
+- **Owner and user decks**: Matador user `130666920088174592` (override with `DASHBOARD_OWNER_ID`) always gets the full owner/admin menu, including **Server setup** for per-server verification, welcome, ticket and command configuration. Other Matador accounts get the normal user menu: Overview, Servers and Configure for servers they own or administer (Matador owner or admin permission bit). Password sessions remain an owner/admin fallback.
 - **Matador OAuth setup**: register `<public_url>/api/auth/matador/callback` as an OAuth2 redirect URI in the Matador developer portal and set `MATADOR_CLIENT_SECRET` (and optionally `MATADOR_REDIRECT_URI`) in `.env`. Production uses `https://jersuxstudios.podu.dev/api/auth/matador/callback`; the bot embeds (`/help`, `/about`, `/support`) and website links use the configured `bot.public_url`.
-- **Live bot integration**: maintenance mode, disabled commands, command descriptions, support button, ticket toggles, ticket prefix/copy and support links all take effect without restarting the bot. Support invite URLs are refreshed when the support configuration changes.
+- **Live bot integration**: maintenance mode, disabled commands, command descriptions, support button, ticket toggles, ticket prefix/copy, per-server verification, welcome messages, ticket panels and support links all take effect without restarting the bot. Support invite URLs are refreshed when the support configuration changes.
 - **Local preview**: `cargo run -- --web-only` serves the website and dashboard without connecting the gateway or registering commands, using `data/` for its database. Set `DASHBOARD_PORT` to choose another port.
 
 ### Dashboard environment variables
@@ -166,6 +166,10 @@ On first visit open `http://<host>:28571/dashboard`, create the admin password a
 
 ## Highlights
 
+- **Verification that fits the server** — three levels configurable per server from the dashboard: one-click button, math challenge form or generated image captcha. New members get a prompt in the verification channel, `/verify` starts the flow on demand, and the verified role is assigned through the Matador API with clear permission errors.
+- **Welcome cards** — customizable join messages in any channel with live template variables and a generated Signal Deck card.
+- **Per-server ticket panels** — enable tickets in each server, choose a staff role, prefix and copy, then run `/ticketpanel` to post a panel. Tickets open as private threads the creator and staff can close; the global support server keeps its own ticket setup.
+- **Website links everywhere** — `/website` collects the official site, dashboard, GitHub and support links, and `/help`, `/about`, `/ping`, `/invite`, `/stats` and `/support` include website/dashboard links from `bot.public_url`.
 - **Support everywhere** — every command response includes a support-server link, and `/support` adds GitHub, help and ticket shortcuts. In the support server, the ticket button opens a private thread for the Support Team.
 - **Interactive messages** — buttons, menus, cards and forms with in-place updates (`update: true`).
 - **Generated images** — a native Rust canvas (`image`, `imageproc`, `ab_glyph`, `qrcode`) draws gradient backgrounds, glows, rounded cards, antialiased text and shapes, then uploads PNGs to Matador and attaches them to messages. Used by `/card`, `/qr`, `/ship`, `/quote`, `/leaderboard`, `/color`, `/wanted` and `/achievement`.
@@ -186,9 +190,12 @@ On first visit open `http://<host>:28571/dashboard`, create the admin password a
 | --- | --- | --- |
 | `/help` | Interactive help center with 7 pages, a command menu, command details and a feedback form | `/help` |
 | `/ping` | API latency, connection health, reconnects, uptime and usage counters | `/ping` |
-| `/about` | Version, uptime, command count, support server and GitHub links | `/about` |
-| `/invite` | Invite link card to add All In One to a server, with support links | `/invite` |
-| `/support` | Support server, GitHub, help links and a ticket button inside the support server | `/support` |
+| `/about` | Version, uptime, command count, website, support server and GitHub links | `/about` |
+| `/invite` | Invite link card to add All In One to a server, with website and support links | `/invite` |
+| `/support` | Support server, website, GitHub, help links and a ticket button inside the support server | `/support` |
+| `/website` | Official website, dashboard, GitHub and support links with one-click buttons | `/website` |
+| `/verify` | Start the server's verification flow (one-click, math challenge or image captcha) | `/verify` |
+| `/ticketpanel` | Post a ticket panel in this server (server owner/admin, requires tickets enabled) | `/ticketpanel` |
 | `/stats` | Live usage statistics, game totals and top commands | `/stats` |
 | `/serverinfo` | Rich server overview: owner, members, presence breakdown, channels, roles and more | `/serverinfo` |
 | `/userinfo` | Rich profile card with roles, badges and All In One stats | `/userinfo person:@jersuxs` |
@@ -321,7 +328,7 @@ On startup the bot:
 
 1. Authenticates with `GET /api/v1/bot`.
 2. Opens (or creates) the SQLite database at `data/allinone.db` and migrates any legacy `data/store.json`.
-3. Registers its 71 commands with `PUT /api/v1/apps/{app}/commands` (respecting disabled commands and custom descriptions from the dashboard).
+3. Registers its 74 commands with `PUT /api/v1/apps/{app}/commands` (respecting disabled commands and custom descriptions from the dashboard).
 4. Opens the gateway WebSocket at `/api/v1/gateway` and waits for `READY`.
 5. Starts the reminder scheduler.
 6. Starts the public website and dashboard on port `28571` (`/` and `/dashboard`).
@@ -462,7 +469,8 @@ The image builds the release binary in a Rust stage and ships it on `debian:book
 │   ├── store.rs               # Data models: polls, reminders, todos, notes, trivia, RPS, stats
 │   ├── model.rs               # Serde models: users, servers, channels, cards, interactions…
 │   ├── ui.rs                  # MessagePayload and card/button/menu builders + palette
-│   ├── image.rs               # Native Rust canvas: logo, profile card, QR, quote, leaderboard, ship, swatch, wanted, achievement
+│   ├── systems.rs             # Verification challenges, welcome cards and member-join flows
+│   ├── image.rs               # Native Rust canvas: logo, profile card, QR, quote, leaderboard, ship, swatch, wanted, achievement, captcha
 │   ├── util.rs                # Durations, snowflakes, formatting, short ids
 │   └── commands/
 │       ├── mod.rs             # Command registry, help categories, component/form dispatch
@@ -470,6 +478,8 @@ The image builds the release binary in a Rust stage and ships it on `debian:book
 │       ├── ping.rs            # /ping
 │       ├── about.rs           # /about
 │       ├── invite.rs          # /invite
+│       ├── website.rs         # /website
+│       ├── verify.rs          # /verify
 │       ├── stats.rs           # /stats
 │       ├── serverinfo.rs      # /serverinfo
 │       ├── userinfo.rs        # /userinfo
@@ -581,7 +591,7 @@ ctx.bot.db                          // SQLite access
 
 - `assets/logo.png` — the All In One logo (1024×1024 RGBA), drawn by the same code.
 - `assets/og.png` — the 1200×630 Signal Deck banner used for Open Graph, Twitter cards and the README header.
-- Renderers: `render_profile_card`, `render_qr`, `render_quote`, `render_leaderboard`, `render_ship`, `render_color`, `render_wanted` and `render_achievement`.
+- Renderers: `render_profile_card`, `render_qr`, `render_quote`, `render_leaderboard`, `render_ship`, `render_color`, `render_wanted`, `render_achievement` and `render_captcha` (420×160 verification image).
 - Regenerate the logo with `cargo run -- --make-logo`.
 - Render sample images to `.scratch/samples/` with `cargo run -- --make-samples`.
 - Images are uploaded with `POST /api/v1/channels/{channel_id}/files?name=<filename>` and attached to messages through the `files` array. Interaction responses that reject `files` fall back to a text reply plus a channel message with the image.
@@ -629,7 +639,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-The test suite (80 tests) covers calculators and parsers, game rules (including the tic-tac-toe minimax bot), database round-trips, settings/audit persistence, site configuration validation, password hashing, utilities, snowflake timestamps and image rendering. CI runs formatting, Clippy, tests and a release build on Linux and Windows.
+The test suite (95 tests) covers calculators and parsers, game rules (including the tic-tac-toe minimax bot), verification challenge generation and answer matching, template variables, command registry integrity, database round-trips, settings/audit persistence, per-server configuration validation, owner gating and server permissions, password hashing, utilities, snowflake timestamps and image rendering including the captcha image. CI runs formatting, Clippy, tests and a release build on Linux and Windows.
 
 ## Contributing
 
@@ -646,6 +656,7 @@ Join the [All In One Support server](https://matador.chat/servers/invites/q3qVMx
 - Run **`/support`** in any server for the support server invite, GitHub link, help center and a ticket shortcut inside the support server.
 - Every command response includes a **🆘 Support** link button, so help is always one click away.
 - Inside the support server, press **🎫 Open a ticket** in **#support** to create a private thread with the Support Team. The creator and Support Team can close it with the **🔒 Close ticket** button.
+- Server owners can enable their own ticket system in **Dashboard → Configure → Tickets**, choose a staff role, prefix and messages, then run **`/ticketpanel`** to post a panel in any channel. Each ticket opens as a private thread the creator and staff can close.
 - **#support** — ask questions and get help with the bot.
 - **#bug-reports** — report reproducible issues with the command, expected result and what happened.
 - **#suggestions** — share ideas for new commands and features.

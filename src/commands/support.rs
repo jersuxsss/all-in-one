@@ -1,11 +1,93 @@
 use crate::commands::{Category, CommandSpec};
 use crate::ctx::Ctx;
-use crate::model::{Button, Card};
+use crate::model::{Button, Card, Server};
 use crate::siteconfig::SiteConfig;
 use crate::ui::{BRAND, GREEN, MessagePayload, error_card};
 use anyhow::Result;
 use std::future::Future;
 use std::pin::Pin;
+
+struct TicketScope {
+    prefix: String,
+    welcome: String,
+    staff_role_id: String,
+    global: bool,
+}
+
+fn has_admin_permissions(permissions: &str) -> bool {
+    let trimmed = permissions.trim();
+    if trimmed.eq_ignore_ascii_case("all") {
+        return true;
+    }
+    trimmed
+        .parse::<u64>()
+        .map(|bits| bits & 0x8 != 0)
+        .unwrap_or(false)
+}
+
+fn member_has_admin_role(server: &Server, user_id: &str) -> bool {
+    if server.owner_id == user_id {
+        return true;
+    }
+    let Some(member) = server.member(user_id) else {
+        return false;
+    };
+    server.roles.iter().any(|role| {
+        member.roles.iter().any(|id| id == &role.id) && has_admin_permissions(&role.permissions)
+    })
+}
+
+pub fn panel_spec() -> CommandSpec {
+    CommandSpec {
+        name: "ticketpanel",
+        about: "Post a ticket panel in this server",
+        usage: "/ticketpanel",
+        example: "/ticketpanel",
+        category: Category::Core,
+        options: vec![],
+        handler: panel_handler,
+    }
+}
+
+pub fn panel_handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
+    Box::pin(async move {
+        let Some(server) = ctx.server.clone() else {
+            ctx.reply_private(MessagePayload::new().card(error_card(
+                "Use this in a server",
+                "Run /ticketpanel in the server where you want the ticket panel.",
+            )))
+            .await?;
+            return Ok(());
+        };
+        if !member_has_admin_role(&server, &ctx.user.id) {
+            ctx.reply_private(MessagePayload::new().card(error_card(
+                "Admin permissions required",
+                "Only the server owner or an admin can post the ticket panel.",
+            )))
+            .await?;
+            return Ok(());
+        }
+        let config = ctx.bot.server_config(&server.id).await;
+        if !config.tickets.enabled {
+            ctx.reply_private(MessagePayload::new().card(error_card(
+                "Tickets are disabled",
+                "Enable tickets for this server first in the dashboard → Configure → Tickets.",
+            )))
+            .await?;
+            return Ok(());
+        }
+        let card = Card::new("🎫 Support tickets")
+            .text("Need help? Click the button below to open a private ticket with the staff team.")
+            .color(BRAND)
+            .field("Server", &server.name)
+            .footer("All In One · Tickets");
+        let payload = MessagePayload::new()
+            .card(card)
+            .buttons(vec![Button::primary("ticket:open", "🎫 Open a ticket")]);
+        ctx.reply(payload).await?;
+        Ok(())
+    })
+}
 
 pub fn spec() -> CommandSpec {
     CommandSpec {
@@ -86,14 +168,6 @@ fn apply_vars(template: &str, username: &str, thread_name: &str, prefix: &str) -
 
 async fn open_ticket(ctx: Ctx) -> Result<()> {
     let site = ctx.bot.site_config().await;
-    if !site.bot.tickets_enabled {
-        ctx.reply_private(MessagePayload::new().card(error_card(
-            "Tickets are disabled",
-            "Support tickets are temporarily disabled. Join the support server or use /support for help.",
-        )))
-        .await?;
-        return Ok(());
-    }
     let server_id = ctx
         .interaction
         .server_id
@@ -101,16 +175,40 @@ async fn open_ticket(ctx: Ctx) -> Result<()> {
         .or_else(|| ctx.server.as_ref().map(|s| s.id.clone()))
         .unwrap_or_default();
     let channel_id = ctx.channel_id().unwrap_or_default();
-    if server_id != site.bot.support_server_id || channel_id != site.bot.support_channel_id {
+    let server_config = ctx.bot.server_config(&server_id).await;
+    let is_global_support =
+        server_id == site.bot.support_server_id && channel_id == site.bot.support_channel_id;
+    let scope = if is_global_support && site.bot.tickets_enabled {
+        TicketScope {
+            prefix: site.bot.ticket_prefix.clone(),
+            welcome: site.bot.ticket_welcome.clone(),
+            staff_role_id: site.bot.support_role_id.clone(),
+            global: true,
+        }
+    } else if server_config.tickets.enabled {
+        TicketScope {
+            prefix: server_config.tickets.prefix.clone(),
+            welcome: server_config.tickets.welcome.clone(),
+            staff_role_id: server_config.tickets.staff_role_id.clone(),
+            global: false,
+        }
+    } else if is_global_support {
         ctx.reply_private(MessagePayload::new().card(error_card(
-            "Tickets are only available in the support server",
-            "Join the All In One Support server and open a ticket from #support.",
+            "Tickets are disabled",
+            "Support tickets are temporarily disabled. Join the support server or use /support for help.",
         )))
         .await?;
         return Ok(());
-    }
+    } else {
+        ctx.reply_private(MessagePayload::new().card(error_card(
+            "Tickets are not enabled here",
+            "This server has not enabled tickets yet. Ask a server admin to configure them in the dashboard → Configure → Tickets.",
+        )))
+        .await?;
+        return Ok(());
+    };
     let username = ctx.user.handle();
-    let prefix = site.bot.ticket_prefix.clone();
+    let prefix = scope.prefix.clone();
     let thread_name = format!("{prefix}{}", username.to_lowercase());
     let mut existing_thread =
         ctx.bot
@@ -137,19 +235,19 @@ async fn open_ticket(ctx: Ctx) -> Result<()> {
         ctx.reply_private(MessagePayload::new().card(error_card(
             "You already have an open ticket",
             format!(
-                "Your ticket `{}` is already open in #support. A member of Support Team will help you there.",
+                "Your ticket `{}` is already open. A member of the team will help you there.",
                 existing.name
             ),
         )))
         .await?;
         return Ok(());
     }
-    let starter_text = apply_vars(
-        &site.bot.ticket_starter_text,
-        &username,
-        &thread_name,
-        &prefix,
-    );
+    let starter_template = if scope.global {
+        site.bot.ticket_starter_text.clone()
+    } else {
+        "**@{username}** opened a ticket. A member of the staff team will help here.".to_string()
+    };
+    let starter_text = apply_vars(&starter_template, &username, &thread_name, &prefix);
     let starter_card = Card::new("🎫 Ticket opened")
         .text(starter_text)
         .color(BRAND)
@@ -167,7 +265,11 @@ async fn open_ticket(ctx: Ctx) -> Result<()> {
             tracing::warn!("could not send ticket starter: {err:#}");
             ctx.reply_private(MessagePayload::new().card(error_card(
                 "Could not open the ticket",
-                "Please try again in a moment or ask in #support.",
+                if scope.global {
+                    "Please try again in a moment or ask in #support."
+                } else {
+                    "Please try again in a moment or ask a server admin for help."
+                },
             )))
             .await?;
             return Ok(());
@@ -185,7 +287,11 @@ async fn open_ticket(ctx: Ctx) -> Result<()> {
             let _ = ctx.bot.api.delete_message(&channel_id, &starter.id).await;
             ctx.reply_private(MessagePayload::new().card(error_card(
                 "Could not open the ticket",
-                "Please try again in a moment or ask in #support.",
+                if scope.global {
+                    "Please try again in a moment or ask in #support."
+                } else {
+                    "Please try again in a moment or ask a server admin for help."
+                },
             )))
             .await?;
             return Ok(());
@@ -201,14 +307,14 @@ async fn open_ticket(ctx: Ctx) -> Result<()> {
         .api
         .set_channel_overwrite(&thread.id, &ctx.user.id, true, "117824", "0")
         .await;
-    if !site.bot.support_role_id.is_empty() {
+    if !scope.staff_role_id.is_empty() {
         let _ = ctx
             .bot
             .api
-            .set_channel_overwrite(&thread.id, &site.bot.support_role_id, false, "117824", "0")
+            .set_channel_overwrite(&thread.id, &scope.staff_role_id, false, "117824", "0")
             .await;
     }
-    let welcome_text = apply_vars(&site.bot.ticket_welcome, &username, &thread_name, &prefix);
+    let welcome_text = apply_vars(&scope.welcome, &username, &thread_name, &prefix);
     let ticket_card = Card::new("🎫 Support ticket")
         .text(welcome_text)
         .color(BRAND)
@@ -222,15 +328,20 @@ async fn open_ticket(ctx: Ctx) -> Result<()> {
     if let Err(err) = ctx.bot.api.send_message(&thread.id, &ticket_payload).await {
         tracing::warn!("could not send ticket card: {err:#}");
     }
+    let destination = if scope.global {
+        "in #support"
+    } else {
+        "in this channel"
+    };
     ctx.reply_private(MessagePayload::new().card(
         Card::new("🎫 Ticket opened")
             .text(format!(
-                "Your ticket `{}` is ready in #support. A member of Support Team will help you there.",
+                "Your ticket `{}` is ready {destination}. A member of the team will help you there.",
                 thread_name
             ))
             .color(GREEN)
             .field("Thread", thread_name)
-            .footer("All In One · Support"),
+            .footer("All In One · Tickets"),
     ))
     .await?;
     Ok(())
@@ -239,14 +350,29 @@ async fn open_ticket(ctx: Ctx) -> Result<()> {
 async fn close_ticket(ctx: Ctx) -> Result<()> {
     let site = ctx.bot.site_config().await;
     let channel_id = ctx.channel_id().unwrap_or_default();
+    let server_id = ctx
+        .interaction
+        .server_id
+        .clone()
+        .or_else(|| ctx.server.as_ref().map(|s| s.id.clone()))
+        .unwrap_or_default();
+    let server_config = ctx.bot.server_config(&server_id).await;
+    let is_global_server = server_id == site.bot.support_server_id;
+    let staff_role = if is_global_server && !site.bot.support_role_id.is_empty() {
+        site.bot.support_role_id.clone()
+    } else {
+        server_config.tickets.staff_role_id.clone()
+    };
     let is_support = ctx
         .server
         .as_ref()
-        .map(|s| {
-            s.owner_id == ctx.user.id
-                || s.member(&ctx.user.id)
-                    .map(|m| m.roles.contains(&site.bot.support_role_id))
-                    .unwrap_or(false)
+        .map(|server| {
+            member_has_admin_role(server, &ctx.user.id)
+                || (!staff_role.is_empty()
+                    && server
+                        .member(&ctx.user.id)
+                        .map(|member| member.roles.contains(&staff_role))
+                        .unwrap_or(false))
         })
         .unwrap_or(false);
     let mut thread_name = ctx
@@ -259,7 +385,7 @@ async fn close_ticket(ctx: Ctx) -> Result<()> {
                 .and_then(|s| s.channel(&channel_id).map(|c| c.name.clone()))
         })
         .unwrap_or_default();
-    if thread_name.is_empty() {
+    if thread_name.is_empty() && is_global_server {
         thread_name = ctx
             .bot
             .api
@@ -275,29 +401,39 @@ async fn close_ticket(ctx: Ctx) -> Result<()> {
             .unwrap_or_default();
     }
     let username = ctx.user.handle();
-    let prefix = site.bot.ticket_prefix.clone();
+    let prefixes = [
+        site.bot.ticket_prefix.as_str(),
+        server_config.tickets.prefix.as_str(),
+    ];
     let is_creator = !thread_name.is_empty()
-        && thread_name.eq_ignore_ascii_case(&format!("{prefix}{}", username.to_lowercase()));
+        && prefixes.iter().any(|prefix| {
+            thread_name.eq_ignore_ascii_case(&format!("{prefix}{}", username.to_lowercase()))
+        });
     if !is_support && !is_creator {
         ctx.reply_private(MessagePayload::new().card(error_card(
-            "Only the ticket creator or Support Team can close this ticket",
-            "Ask a member of Support Team to close it for you.",
+            "Only the ticket creator or staff can close this ticket",
+            "Ask a member of the staff team to close it for you.",
         )))
         .await?;
         return Ok(());
     }
+    let template = if is_global_server || server_config.tickets.closed_message.trim().is_empty() {
+        site.bot.ticket_closed_message.clone()
+    } else {
+        server_config.tickets.closed_message.clone()
+    };
     let closed_text = apply_vars(
-        &site.bot.ticket_closed_message,
+        &template,
         &username,
         &thread_name,
-        &prefix,
+        &server_config.tickets.prefix,
     );
     ctx.reply(
         MessagePayload::new().card(
             Card::new("🔒 Ticket closed")
                 .text(closed_text)
                 .color(GREEN)
-                .footer("All In One · Support"),
+                .footer("All In One · Tickets"),
         ),
     )
     .await?;

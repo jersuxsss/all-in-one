@@ -283,6 +283,21 @@ impl Api {
         Ok(())
     }
 
+    pub async fn add_member_role(
+        &self,
+        server_id: &str,
+        user_id: &str,
+        role_id: &str,
+    ) -> Result<()> {
+        self.request(
+            Method::PUT,
+            &format!("/api/v1/servers/{server_id}/members/{user_id}/roles/{role_id}"),
+            None,
+        )
+        .await?;
+        Ok(())
+    }
+
     pub async fn set_channel_overwrite(
         &self,
         channel_id: &str,

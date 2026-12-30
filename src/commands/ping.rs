@@ -66,7 +66,9 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
         .shard
         .clone()
         .unwrap_or_else(|| "0 (default)".to_string());
-    let card = Card::new("🏓 Pong!")
+    let site = ctx.bot.site_config().await;
+    let public_url = site.bot.public_url.trim().to_string();
+    let mut card = Card::new("🏓 Pong!")
         .text(text)
         .color(color)
         .field(
@@ -91,11 +93,18 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
         .field("Messages sent", stat("messages_sent"))
         .field("Version", env!("CARGO_PKG_VERSION"))
         .footer("All In One · diagnostics");
-    MessagePayload::new().card(card).buttons(vec![
+    if !public_url.is_empty() {
+        card = card.field("Web", &public_url);
+    }
+    let mut buttons = vec![
         Button::action("ping:refresh", "🔄 Refresh"),
         Button::action("stats:refresh", "📊 Stats"),
         Button::action("help:page:0", "ℹ️ Help"),
-    ])
+    ];
+    if !public_url.is_empty() {
+        buttons.push(Button::link("🌐 Web", &public_url));
+    }
+    MessagePayload::new().card(card).buttons(buttons)
 }
 
 pub async fn on_component(ctx: Ctx) -> Result<()> {

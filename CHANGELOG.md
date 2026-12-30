@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
+### Added
+
+- **Per-server verification** with three configurable levels: Level 1 one-click button, Level 2 math challenge form and Level 3 generated image captcha. Settings include verified role, verification channel and custom prompt message with `{user}`, `{username}`, `{server}` and `{member_count}` variables.
+- **`/verify` command** and join-time verification prompts: new members get a card with a Verify button in the configured channel; challenges expire after 10 minutes, allow 3 attempts and assign the verified role through `PUT /api/v1/servers/{server}/members/{user}/roles/{role}`.
+- **Welcome messages** per server: enable a welcome card in a chosen channel with a customizable template and live member count.
+- **Per-server ticket panels**: enable tickets per server, configure staff role, prefix, welcome message and closed message, and post a panel with the new **`/ticketpanel`** command (server owner/admin only). Ticket threads restrict visibility to the creator and staff role and can be closed by the creator or staff.
+- **`/website` command** with Website, Dashboard, GitHub and Support buttons, plus website/dashboard links in `/help`, `/about`, `/ping`, `/invite`, `/stats` and `/support`.
+- **Dashboard Server systems editor**: Configure (and the owner's Server setup view) now edits verification, welcome and ticket settings per server with channel and role pickers populated from the live bot cache. `GET/PUT /api/user/server-config` includes nested `verification`, `welcome`, `tickets`, `channels` and `roles`.
+- Matador API helper `add_member_role` and captcha renderer `render_captcha` (420×160 PNG).
+- Tests for verification challenge generation, answer matching, template variables, command registry count (74) and per-server system settings validation (95 tests total).
+
+### Changed
+
+- New project description and website copy covering verification, welcome messages, per-server tickets and dashboard configuration; updated command count to 74 and default site notice/changelog to v0.6.0.
+- Owner deck includes a Server setup nav entry for configuring any server the bot can see; normal users keep Configure for servers they own or administer.
+
+### Fixed
+
+- Bumped version to `0.6.0`.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

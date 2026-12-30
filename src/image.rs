@@ -1,6 +1,7 @@
 use ab_glyph::{FontArc, PxScale};
 use image::{Rgba, RgbaImage, imageops::FilterType};
-use imageproc::drawing::{draw_text_mut, text_size};
+use imageproc::drawing::{draw_line_segment_mut, draw_text_mut, text_size};
+use rand::RngExt;
 use std::io::Cursor;
 use std::sync::OnceLock;
 
@@ -1536,6 +1537,97 @@ pub fn resize_logo(size: u32) -> RgbaImage {
     image::imageops::resize(&logo, size, size, FilterType::Lanczos3)
 }
 
+/// Renders a 420×160 image captcha for the verification system.
+pub fn render_captcha(code: &str) -> Vec<u8> {
+    let w = 420u32;
+    let h = 160u32;
+    let mut img = gradient(w, h, [8, 16, 28], [18, 36, 54], true);
+    glow(&mut img, 70.0, 35.0, 190.0, [198, 243, 107], 0.28);
+    glow(&mut img, 360.0, 130.0, 190.0, [72, 229, 213], 0.24);
+    let mut rng = rand::rng();
+    for _ in 0..10 {
+        let x1 = rng.random_range(0.0..w as f32);
+        let y1 = rng.random_range(20.0..h as f32);
+        let x2 = rng.random_range(0.0..w as f32);
+        let y2 = rng.random_range(20.0..h as f32);
+        let color = if rng.random_range(0..2) == 0 {
+            [72, 229, 213]
+        } else {
+            [198, 243, 107]
+        };
+        draw_line_segment_mut(&mut img, (x1, y1), (x2, y2), rgba(color, 95));
+    }
+    for _ in 0..260 {
+        let x = rng.random_range(0..w);
+        let y = rng.random_range(0..h);
+        let color = if rng.random_range(0..2) == 0 {
+            [242, 244, 239]
+        } else {
+            [72, 229, 213]
+        };
+        img.put_pixel(x, y, rgba(color, rng.random_range(40..130)));
+    }
+    let chars: Vec<char> = code.chars().collect();
+    let spacing = (w as f32 - 72.0) / chars.len().max(1) as f32;
+    for (index, ch) in chars.iter().enumerate() {
+        let x = 38.0 + index as f32 * spacing + rng.random_range(-5.0..5.0);
+        let y = 42.0 + rng.random_range(-9.0..9.0);
+        let color = match index % 3 {
+            0 => [198, 243, 107],
+            1 => [72, 229, 213],
+            _ => [242, 244, 239],
+        };
+        draw_text(
+            &mut img,
+            x as i32,
+            y as i32,
+            72.0,
+            true,
+            color,
+            1.0,
+            &ch.to_string(),
+        );
+        let strike_y = y + rng.random_range(18.0..42.0);
+        draw_line_segment_mut(
+            &mut img,
+            (x - 6.0, strike_y),
+            (x + 46.0, strike_y + rng.random_range(-10.0..10.0)),
+            rgba([255, 107, 87], 110),
+        );
+    }
+    draw_text(
+        &mut img,
+        18,
+        8,
+        11.0,
+        false,
+        MUTED,
+        0.9,
+        "ALL IN ONE · SECURITY CHECK",
+    );
+    draw_text_right(
+        &mut img,
+        w as i32 - 18,
+        8,
+        11.0,
+        false,
+        MUTED,
+        0.9,
+        "CAPTCHA",
+    );
+    rounded_rect(
+        &mut img,
+        1.0,
+        1.0,
+        w as f32 - 2.0,
+        h as f32 - 2.0,
+        18.0,
+        [242, 244, 239],
+        0.12,
+    );
+    to_png(&img)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1581,5 +1673,7 @@ mod tests {
         assert!(wanted.starts_with(&[0x89, b'P', b'N', b'G']));
         let achievement = render_achievement("First Steps", "Sent your first command", 100);
         assert!(achievement.starts_with(&[0x89, b'P', b'N', b'G']));
+        let captcha = render_captcha("A7K2Q");
+        assert!(captcha.starts_with(&[0x89, b'P', b'N', b'G']));
     }
 }

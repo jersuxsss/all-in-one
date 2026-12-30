@@ -540,7 +540,7 @@
   }
 
   function applyFallback() {
-    var fallbackTicker = ['71 COMMANDS', 'TOOLS', 'LIVE GAMES', 'REMINDERS', 'NOTES & TASKS', 'GENERATED IMAGES', 'HUMAN SUPPORT', 'OPEN SOURCE'];
+    var fallbackTicker = ['74 COMMANDS', 'VERIFICATION', 'WELCOME MESSAGES', 'TICKETS', 'TOOLS', 'LIVE GAMES', 'REMINDERS', 'NOTES & TASKS', 'GENERATED IMAGES', 'HUMAN SUPPORT', 'OPEN SOURCE'];
     renderTicker(fallbackTicker);
     state.animations = !REDUCED;
     state.cursor = FINE && !REDUCED;

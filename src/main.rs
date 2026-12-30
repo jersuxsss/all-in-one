@@ -9,6 +9,7 @@ mod image;
 mod model;
 mod siteconfig;
 mod store;
+mod systems;
 mod ui;
 mod util;
 mod web;
