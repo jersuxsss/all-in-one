@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::ctx::Ctx;
 use crate::db::Db;
 use crate::model::{BotInfo, Channel, Interaction, Member, Server, User};
-use crate::siteconfig::{SCHEMA_VERSION, SiteConfig};
+use crate::siteconfig::SiteConfig;
 use crate::store::Store;
 use crate::ui::{MessagePayload, error_card};
 use anyhow::Result;
@@ -79,14 +79,13 @@ impl Bot {
         };
         let site = match db.get_setting("site_config").await {
             Ok(Some(raw)) => {
-                let candidate = match serde_json::from_str::<SiteConfig>(&raw) {
-                    Ok(stored) if stored.schema_version >= SCHEMA_VERSION => Some(stored),
-                    Ok(_) => SiteConfig::migrate_legacy(&raw),
-                    Err(err) => {
+                let candidate = match SiteConfig::from_stored(&raw) {
+                    Some(stored) => Some(stored),
+                    None => {
                         tracing::warn!(
-                            "could not parse stored site_config ({err}); trying legacy migration"
+                            "could not parse or migrate stored site_config; using defaults"
                         );
-                        SiteConfig::migrate_legacy(&raw)
+                        None
                     }
                 };
                 match candidate {
@@ -105,10 +104,7 @@ impl Bot {
                             env_defaults()
                         }
                     },
-                    None => {
-                        tracing::warn!("could not migrate stored site_config; using defaults");
-                        env_defaults()
-                    }
+                    None => env_defaults(),
                 }
             }
             Ok(None) => env_defaults(),

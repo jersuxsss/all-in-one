@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-30
+
+### Fixed
+
+- Legacy `site_config` rows without a `schema_version` now migrate to the English Signal Deck defaults even though serde's container-level default fills the missing field with the current schema version. Stored version detection now reads the raw JSON before deserializing, so legacy content, appearance and Spanish copy are replaced while site name, enabled flag, bot settings and command overrides are preserved.
+- Added regression test covering direct legacy deserialization versus `SiteConfig::from_stored`.
+- Bumped version to `0.4.1`.
+
 ## [0.4.0] - 2026-12-30
 
 ### Added

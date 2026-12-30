@@ -33,6 +33,19 @@ impl Default for SiteConfig {
 }
 
 impl SiteConfig {
+    pub fn from_stored(raw: &str) -> Option<Self> {
+        let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+        let version = value
+            .get("schema_version")
+            .and_then(|value| value.as_u64())
+            .unwrap_or(0);
+        if version >= u64::from(SCHEMA_VERSION) {
+            serde_json::from_value(value).ok()
+        } else {
+            Self::migrate_legacy(raw)
+        }
+    }
+
     pub fn migrate_legacy(raw: &str) -> Option<Self> {
         let value: serde_json::Value = serde_json::from_str(raw).ok()?;
         let version = value
@@ -815,7 +828,7 @@ impl Default for Content {
     fn default() -> Self {
         Self {
             notice_enabled: true,
-            notice_text: "Version v0.4.0 is live: a fresh Signal Deck design and Matador sign-in are here.".into(),
+            notice_text: "Version v0.4.1 is live: a fresh Signal Deck design and Matador sign-in are here.".into(),
             notice_link_label: "READ THE LOG".into(),
             notice_link_href: "#changelog".into(),
             manifesto_index: "01".into(),
@@ -976,6 +989,15 @@ impl Default for Content {
             changelog_title: "Every release leaves a *mark.*".into(),
             changelog_desc: "A quick look at what changed lately. Full history lives on GitHub.".into(),
             changelog: vec![
+                ChangelogItem {
+                    version: "v0.4.1".into(),
+                    date: "2026-12-30".into(),
+                    title: "Legacy config migration fix".into(),
+                    items: vec![
+                        "Legacy configurations without a schema version are now migrated to the English Signal Deck defaults.".into(),
+                        "Existing site name, enabled flag, bot settings and command overrides are preserved.".into(),
+                    ],
+                },
                 ChangelogItem {
                     version: "v0.4.0".into(),
                     date: "2026-12-30".into(),
@@ -1377,6 +1399,36 @@ mod tests {
         assert!(migrated.validate().is_ok());
         let current = serde_json::to_string(&SiteConfig::default()).unwrap();
         assert!(SiteConfig::migrate_legacy(&current).is_none());
+    }
+
+    #[test]
+    fn stored_legacy_without_schema_version_is_migrated() {
+        let legacy = r##"{"site":{"site_name":"All In One","enabled":true,"brand_sub":"ARCHIVO VIVO","hero_line_1":"ALL IN","meta_description":"El bot todo-en-uno"},"appearance":{"gold":"#d9a441","ink":"#0b0806"},"content":{"notice_text":"Nueva versión","manifesto_title":"Viejo"},"commands":{"disabled":["ping"],"about":{"help":"Custom"}},"bot":{"support_server_id":"123","public_url":"https://example.com","support_channels_text":"#support · #announcements"}}"##;
+        let direct: SiteConfig = serde_json::from_str(legacy).unwrap();
+        assert_eq!(direct.schema_version, SCHEMA_VERSION);
+        assert_eq!(direct.site.brand_sub, "ARCHIVO VIVO");
+
+        let mut migrated = SiteConfig::from_stored(legacy).expect("legacy config should migrate");
+        assert_eq!(migrated.schema_version, SCHEMA_VERSION);
+        assert_eq!(migrated.site.site_name, "All In One");
+        assert!(migrated.site.enabled);
+        assert_eq!(migrated.site.brand_sub, SiteInfo::default().brand_sub);
+        assert_eq!(migrated.site.hero_line_1, "ONE BOT.");
+        assert_eq!(migrated.appearance.gold, DEFAULT_GOLD);
+        assert_eq!(migrated.content.notice_text, Content::default().notice_text);
+        assert_eq!(migrated.bot.support_server_id, "123");
+        assert_eq!(migrated.bot.public_url, "https://example.com");
+        assert_eq!(migrated.bot.support_channels_text, "#support · #news");
+        assert_eq!(migrated.commands.disabled, vec!["ping".to_string()]);
+        assert!(migrated.validate().is_ok());
+
+        let mut current = SiteConfig::default();
+        current.site.site_name = "Custom Deck".into();
+        current.appearance.gold = "#123456".into();
+        let stored = serde_json::to_string(&current).unwrap();
+        let loaded = SiteConfig::from_stored(&stored).expect("current config should load");
+        assert_eq!(loaded.site.site_name, "Custom Deck");
+        assert_eq!(loaded.appearance.gold, "#123456");
     }
 
     #[test]
