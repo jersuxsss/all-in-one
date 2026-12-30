@@ -25,10 +25,16 @@
   var role = 'viewer';
   var matador = null;
   var serversData = null;
+  var userConfig = null;
+  var userConfigServerId = '';
+  var userConfigSearch = '';
+  var userConfigDirty = false;
+  var userConfigSaving = false;
 
   var VIEW_META = {
     overview: { title: 'Overview', crumb: 'OVERVIEW' },
     servers: { title: 'Servers', crumb: 'MATADOR SERVERS' },
+    configure: { title: 'Configure', crumb: 'SERVER CONFIGURATION' },
     site: { title: 'Site', crumb: 'PUBLIC SITE' },
     commands: { title: 'Commands', crumb: 'COMMANDS' },
     support: { title: 'Support & tickets', crumb: 'SUPPORT & TICKETS' },
@@ -221,7 +227,7 @@
     $('#auth-title').textContent = setupRequired ? 'Create the deck key.' : 'Sign in to Command Deck';
     $('#auth-sub').textContent = setupRequired
       ? 'Continue with Matador to manage the deck, or create an admin password as a fallback.'
-      : 'Continue with Matador to see the bot servers and your own servers, or use the admin password.';
+      : 'Continue with Matador to see the bot servers, manage your own servers and configure All In One, or use the owner password.';
     $('#field-confirm').hidden = !setupRequired;
     $('#auth-password').setAttribute('autocomplete', setupRequired ? 'new-password' : 'current-password');
     $('#auth-submit').querySelector('span').textContent = setupRequired ? 'CREATE PASSWORD & SIGN IN' : 'SIGN IN';
@@ -329,6 +335,11 @@
     authStatus = null;
     role = 'viewer';
     matador = null;
+    userConfig = null;
+    userConfigServerId = '';
+    userConfigSearch = '';
+    userConfigDirty = false;
+    userConfigSaving = false;
     showAuthScreen({ setup_required: false, matador_oauth: oauthOn });
     checkAuthStatus();
   }
@@ -363,10 +374,26 @@
   function applyRoleUI() {
     var isAdmin = role === 'admin';
     $$('[data-admin-only]').forEach(function (el) { el.hidden = !isAdmin; });
+    $$('[data-user-only]').forEach(function (el) { el.hidden = isAdmin; });
     var saveBtn = $('#save-btn');
     if (saveBtn) saveBtn.hidden = !isAdmin;
     var dirtyPill = $('#dirty-pill');
     if (dirtyPill && !isAdmin) dirtyPill.hidden = true;
+
+    var heroKicker = $('#overview-hero-kicker');
+    var heroTitle = $('#overview-hero-title');
+    var heroDesc = $('#overview-hero-desc');
+    if (heroKicker) heroKicker.textContent = isAdmin ? 'LIVE OVERVIEW' : 'YOUR DECK';
+    if (heroTitle) {
+      heroTitle.innerHTML = isAdmin
+        ? 'Everything under control. <em>And in sight.</em>'
+        : 'Your servers. <em>Your bot.</em>';
+    }
+    if (heroDesc) {
+      heroDesc.textContent = isAdmin
+        ? 'Bot status, the website and the living archive in real time. Data refreshes when you press Refresh or after saving.'
+        : 'See where All In One lives, invite it to your servers and tune how it behaves in the servers you manage.';
+    }
 
     var userWrap = $('#sidebar-user');
     if (userWrap) {
@@ -374,11 +401,11 @@
       if (matador) {
         setAvatar($('#sidebar-avatar'), matador.avatar, matador.name || matador.username);
         $('#sidebar-user-name').textContent = matador.name || matador.username || 'Matador user';
-        $('#sidebar-user-role').textContent = (matador.username ? '@' + matador.username + ' · ' : '') + (isAdmin ? 'Admin' : 'Viewer');
+        $('#sidebar-user-role').textContent = (matador.username ? '@' + matador.username + ' · ' : '') + (isAdmin ? 'Owner' : 'User');
       } else if (isAdmin) {
         setAvatar($('#sidebar-avatar'), '', 'A');
-        $('#sidebar-user-name').textContent = 'Admin password';
-        $('#sidebar-user-role').textContent = 'Administrator';
+        $('#sidebar-user-name').textContent = 'Owner password';
+        $('#sidebar-user-role').textContent = 'Owner';
       }
     }
 
@@ -388,13 +415,13 @@
       if (matador) {
         setAvatar($('#welcome-avatar'), matador.avatar, matador.name || matador.username);
         $('#welcome-name').textContent = (matador.name || matador.username || 'Matador user') + (matador.username ? ' · @' + matador.username : '');
-        $('#welcome-role').textContent = isAdmin ? 'Administrator · Matador sign-in' : 'Viewer · Matador sign-in';
+        $('#welcome-role').textContent = isAdmin ? 'Owner · Matador sign-in' : 'User · Matador sign-in';
         var reconnect = $('#welcome-reconnect');
         if (reconnect) reconnect.hidden = true;
       } else if (isAdmin) {
         setAvatar($('#welcome-avatar'), '', 'A');
-        $('#welcome-name').textContent = 'Admin password session';
-        $('#welcome-role').textContent = 'Administrator';
+        $('#welcome-name').textContent = 'Owner password session';
+        $('#welcome-role').textContent = 'Owner';
         var reconnectPw = $('#welcome-reconnect');
         if (reconnectPw) reconnectPw.hidden = false;
       }
@@ -414,6 +441,7 @@
   function switchView(view, silent) {
     if (!VIEW_META[view]) view = 'overview';
     if (role !== 'admin' && ADMIN_VIEWS.indexOf(view) !== -1) view = 'overview';
+    if (role === 'admin' && view === 'configure') view = 'overview';
     activeView = view;
     $$('.view').forEach(function (section) {
       section.classList.toggle('is-active', section.getAttribute('data-view') === view);
@@ -429,6 +457,7 @@
     }
     closeSidebar();
     window.scrollTo(0, 0);
+    if (view === 'configure') initUserConfigView();
   }
 
   function openSidebar() {
@@ -505,6 +534,7 @@
       if (serversData && serversData.role) role = serversData.role;
       renderServers();
       applyRoleUI();
+      if (activeView === 'configure') initUserConfigView();
     } catch (err) {
       if (err.status !== 401) toast(err.message || 'Could not load servers.', 'error');
     }
@@ -876,6 +906,233 @@
     }
   }
 
+  /* ---------- Per-server user configuration ---------- */
+
+  function userManagedServers() {
+    var users = (serversData && serversData.user_servers) || [];
+    return users.filter(function (server) { return server && server.is_admin; });
+  }
+
+  function markUserConfigDirty() {
+    userConfigDirty = true;
+    var saveBtn = $('#user-config-save');
+    if (saveBtn) saveBtn.disabled = userConfigSaving;
+  }
+
+  function updateUserConfigSaveUI() {
+    var saveBtn = $('#user-config-save');
+    if (saveBtn) saveBtn.disabled = !userConfigDirty || userConfigSaving;
+  }
+
+  async function initUserConfigView() {
+    if (role === 'admin') return;
+    var empty = $('#user-config-empty');
+    var body = $('#user-config-body');
+    if (!empty || !body) return;
+    var emptyText = $('#user-config-empty-text');
+    var loginBtn = $('#user-config-login');
+    var linked = !!(serversData && serversData.matador);
+    var managed = userManagedServers();
+    if (!linked) {
+      empty.hidden = false;
+      body.hidden = true;
+      if (emptyText) emptyText.textContent = 'Sign in with Matador to see the servers you manage and configure All In One for them.';
+      if (loginBtn) loginBtn.hidden = false;
+      return;
+    }
+    if (!managed.length) {
+      empty.hidden = false;
+      body.hidden = true;
+      if (emptyText) emptyText.textContent = 'You need to be an owner or admin of a Matador server to configure the bot for it. Ask a server admin for permissions, or sign in with another account.';
+      if (loginBtn) loginBtn.hidden = true;
+      return;
+    }
+    empty.hidden = true;
+    body.hidden = false;
+    if (loginBtn) loginBtn.hidden = true;
+    var select = $('#user-config-server');
+    var previous = userConfigServerId || (select && select.value) || managed[0].id;
+    if (select) {
+      select.innerHTML = managed.map(function (server) {
+        return '<option value="' + esc(server.id) + '">' + esc(server.name || 'Unnamed server') + (server.bot_present ? ' · bot active' : ' · bot not added yet') + '</option>';
+      }).join('');
+      if (!managed.some(function (server) { return server.id === previous; })) previous = managed[0].id;
+      select.value = previous;
+    }
+    if (!userConfig || userConfig.server_id !== previous) await loadUserServerConfig(previous);
+    else renderUserConfig();
+  }
+
+  async function loadUserServerConfig(serverId) {
+    if (!serverId) return;
+    userConfigServerId = serverId;
+    try {
+      var data = await api('/api/user/server-config?server_id=' + encodeURIComponent(serverId));
+      userConfig = data || {};
+      if (!Array.isArray(userConfig.disabled_commands)) userConfig.disabled_commands = [];
+      if (!userConfig.command_about || typeof userConfig.command_about !== 'object') userConfig.command_about = {};
+      if (!Array.isArray(userConfig.commands)) userConfig.commands = [];
+      userConfig.server_id = data.server_id || serverId;
+      userConfig.server_name = data.server_name || serverId;
+      userConfigDirty = false;
+      renderUserConfig();
+    } catch (err) {
+      if (err.status !== 401) toast(err.message || 'Could not load server configuration.', 'error');
+      userConfig = null;
+      userConfigDirty = false;
+      renderUserConfig();
+    }
+  }
+
+  function renderUserConfig() {
+    var listWrap = $('#user-config-list');
+    var stats = $('#user-config-stats');
+    var meta = $('#user-config-server-meta');
+    if (!listWrap) return;
+    if (!userConfig) {
+      if (stats) stats.textContent = '—';
+      if (meta) meta.textContent = '';
+      listWrap.innerHTML = '<div class="cmd-empty">CHOOSE A SERVER TO LOAD ITS COMMANDS.</div>';
+      updateUserConfigSaveUI();
+      return;
+    }
+    var commands = userConfig.commands || [];
+    var disabled = userConfig.disabled_commands || [];
+    var abouts = userConfig.command_about || {};
+    var managed = userManagedServers();
+    var server = managed.find(function (item) { return item.id === userConfig.server_id; });
+    if (meta) {
+      var botState = server ? (server.bot_present ? 'All In One is active in this server.' : 'All In One is not in this server yet — settings are saved and will apply once it joins.') : '';
+      meta.textContent = (server ? server.name + ' · ' + server.id + ' · ' : userConfig.server_id + ' · ') + botState + ' Changes affect only this server and apply immediately after saving.';
+    }
+    var query = userConfigSearch.trim().toLowerCase();
+    var filtered = commands.filter(function (cmd) {
+      if (!query) return true;
+      var haystack = [cmd.name, cmd.category_label, cmd.category, cmd.default_about, abouts[cmd.name] || ''].join(' ').toLowerCase();
+      return haystack.indexOf(query) !== -1;
+    });
+    var disabledCount = commands.filter(function (cmd) { return disabled.indexOf(cmd.name) !== -1; }).length;
+    if (stats) stats.textContent = (commands.length - disabledCount) + ' active · ' + disabledCount + ' disabled · ' + commands.length + ' total';
+    if (!filtered.length) {
+      listWrap.innerHTML = '<div class="cmd-empty">NO COMMANDS MATCH YOUR SEARCH.</div>';
+      updateUserConfigSaveUI();
+      return;
+    }
+    listWrap.innerHTML = filtered.map(function (cmd) {
+      var enabled = disabled.indexOf(cmd.name) === -1;
+      var custom = abouts[cmd.name] || '';
+      var fallback = cmd.default_about || '';
+      var index = commands.indexOf(cmd);
+      return '<article class="cmd-row' + (enabled ? '' : ' is-disabled') + '" data-user-command-row="' + esc(cmd.name) + '">' +
+        '<div class="cmd-row__main">' +
+          '<span class="cmd-row__num">' + pad(index + 1) + '</span>' +
+          '<div style="min-width:0"><h3 class="cmd-row__name"><span>/</span>' + esc(cmd.name) + '</h3>' +
+          '<span class="cmd-row__meta">' + esc(cmd.category_label || cmd.category || '') + '</span></div>' +
+        '</div>' +
+        '<div class="cmd-row__about">' +
+          '<input type="text" data-user-command-about="' + esc(cmd.name) + '" value="' + esc(custom) + '" placeholder="' + esc(fallback) + '" maxlength="300" aria-label="Description for /' + esc(cmd.name) + ' in this server">' +
+          '<small>' + esc(cmd.usage || ('/' + cmd.name)) + (custom ? ' · custom description' : ' · default description') + '</small>' +
+        '</div>' +
+        '<div class="cmd-row__side">' +
+          '<label class="switch-row" title="Enable or disable command in this server">' +
+            '<input type="checkbox" data-user-command-toggle="' + esc(cmd.name) + '"' + (enabled ? ' checked' : '') + '>' +
+            '<span class="switch"></span><span><strong data-user-command-state>' + (enabled ? 'ACTIVE' : 'PAUSED') + '</strong></span>' +
+          '</label>' +
+          '<button type="button" class="cmd-row__reset" data-user-command-reset="' + esc(cmd.name) + '">RESET</button>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+    updateUserConfigSaveUI();
+  }
+
+  function updateUserConfigRow(name) {
+    var row = $('[data-user-command-row="' + name + '"]');
+    if (!row || !userConfig) return;
+    var disabled = userConfig.disabled_commands || [];
+    var abouts = userConfig.command_about || {};
+    var enabled = disabled.indexOf(name) === -1;
+    row.classList.toggle('is-disabled', !enabled);
+    var toggle = $('[data-user-command-toggle="' + name + '"]', row);
+    if (toggle) toggle.checked = enabled;
+    var state = $('[data-user-command-state]', row);
+    if (state) state.textContent = enabled ? 'ACTIVE' : 'PAUSED';
+    var input = $('[data-user-command-about="' + name + '"]', row);
+    var custom = abouts[name] || '';
+    if (input && input.value !== custom) input.value = custom;
+    var small = $('.cmd-row__about small', row);
+    if (small) {
+      var usage = small.textContent.split(' · ')[0];
+      small.textContent = usage + (custom ? ' · custom description' : ' · default description');
+    }
+    var commands = userConfig.commands || [];
+    var disabledCount = commands.filter(function (cmd) { return disabled.indexOf(cmd.name) !== -1; }).length;
+    var stats = $('#user-config-stats');
+    if (stats) stats.textContent = (commands.length - disabledCount) + ' active · ' + disabledCount + ' disabled · ' + commands.length + ' total';
+  }
+
+  function setUserCommandEnabled(name, enabled) {
+    if (!userConfig) return;
+    var set = (userConfig.disabled_commands || []).filter(function (item) { return item !== name; });
+    if (!enabled) set.push(name);
+    userConfig.disabled_commands = set;
+    updateUserConfigRow(name);
+    markUserConfigDirty();
+  }
+
+  function setUserCommandAbout(name, value) {
+    if (!userConfig) return;
+    if (!userConfig.command_about || typeof userConfig.command_about !== 'object') userConfig.command_about = {};
+    var text = String(value || '').trim();
+    if (text) userConfig.command_about[name] = text;
+    else delete userConfig.command_about[name];
+    var row = $('[data-user-command-row="' + name + '"]');
+    if (row) {
+      var small = $('.cmd-row__about small', row);
+      if (small) {
+        var usage = small.textContent.split(' · ')[0];
+        small.textContent = usage + (text ? ' · custom description' : ' · default description');
+      }
+    }
+    markUserConfigDirty();
+  }
+
+  function resetUserCommand(name) {
+    if (!userConfig) return;
+    if (userConfig.command_about) delete userConfig.command_about[name];
+    var row = $('[data-user-command-row="' + name + '"]');
+    if (row) {
+      var input = $('[data-user-command-about="' + name + '"]', row);
+      if (input) input.value = '';
+    }
+    updateUserConfigRow(name);
+    markUserConfigDirty();
+  }
+
+  async function saveUserConfig() {
+    if (!userConfig || !userConfig.server_id || userConfigSaving) return;
+    userConfigSaving = true;
+    updateUserConfigSaveUI();
+    try {
+      var saved = await api('/api/user/server-config', {
+        method: 'PUT',
+        body: JSON.stringify({
+          server_id: userConfig.server_id,
+          disabled_commands: userConfig.disabled_commands || [],
+          command_about: userConfig.command_about || {}
+        })
+      });
+      userConfig.disabled_commands = saved.disabled_commands || [];
+      userConfig.command_about = saved.command_about || {};
+      userConfigDirty = false;
+      toast('Server settings saved for ' + (saved.server_name || userConfig.server_name || 'your server') + '.', 'ok');
+    } catch (err) {
+      if (err.status !== 401) toast(err.message || 'Could not save server settings.', 'error');
+    } finally {
+      userConfigSaving = false;
+      renderUserConfig();
+    }
+  }
+
   /* ---------- Overview & audit ---------- */
 
   function renderOverview() {
@@ -1090,7 +1347,7 @@
     var linkedUser = auth.matador || matador;
     var rows = [
       ['Access mode', esc(modeLabel)],
-      ['Access role', role === 'admin' ? 'Administrator' : 'Viewer'],
+      ['Access role', role === 'admin' ? 'Owner' : 'User'],
       ['Matador account', linkedUser ? '@' + esc(linkedUser.username || linkedUser.name || '—') : 'Not linked'],
       ['Active sessions', formatNumber(auth.sessions_active || 0)],
       ['Session duration', formatDuration(auth.session_ttl_seconds || 0)],
@@ -1211,6 +1468,11 @@
         resetCommand(cmdReset.getAttribute('data-command-reset'));
         return;
       }
+      var userCmdReset = event.target.closest('[data-user-command-reset]');
+      if (userCmdReset && userConfig) {
+        resetUserCommand(userCmdReset.getAttribute('data-user-command-reset'));
+        return;
+      }
     });
 
     document.addEventListener('input', function (event) {
@@ -1227,6 +1489,15 @@
       if (el.id === 'cmd-search') {
         cmdSearch = el.value || '';
         renderCommandsList();
+        return;
+      }
+      if (el.id === 'user-config-search') {
+        userConfigSearch = el.value || '';
+        renderUserConfig();
+        return;
+      }
+      if (el.matches('[data-user-command-about]')) {
+        setUserCommandAbout(el.getAttribute('data-user-command-about'), el.value);
       }
     });
     document.addEventListener('change', function (event) {
@@ -1234,6 +1505,18 @@
       if (!el || !el.matches) return;
       if (el.matches('[data-command-toggle]')) {
         setCommandEnabled(el.getAttribute('data-command-toggle'), el.checked);
+        return;
+      }
+      if (el.matches('[data-user-command-toggle]')) {
+        setUserCommandEnabled(el.getAttribute('data-user-command-toggle'), el.checked);
+        return;
+      }
+      if (el.id === 'user-config-server') {
+        if (userConfigDirty && !window.confirm('Discard unsaved changes for this server?')) {
+          el.value = userConfigServerId;
+          return;
+        }
+        loadUserServerConfig(el.value);
         return;
       }
       if (el.matches('[data-bind], [data-bind-list], [data-color-picker]') && (el.type === 'checkbox' || el.type === 'color' || el.tagName === 'SELECT')) {
@@ -1273,6 +1556,28 @@
         await loadServers();
         setBusy('#servers-refresh', false);
         toast('Servers refreshed.', 'ok');
+      });
+    }
+
+    var userConfigSave = $('#user-config-save');
+    if (userConfigSave) userConfigSave.addEventListener('click', saveUserConfig);
+    var userConfigEnableAll = $('#user-config-enable-all');
+    if (userConfigEnableAll) {
+      userConfigEnableAll.addEventListener('click', function () {
+        if (!userConfig) return;
+        userConfig.disabled_commands = [];
+        renderUserConfig();
+        markUserConfigDirty();
+      });
+    }
+    var userConfigDisableAll = $('#user-config-disable-all');
+    if (userConfigDisableAll) {
+      userConfigDisableAll.addEventListener('click', function () {
+        if (!userConfig) return;
+        if (!window.confirm('Disable all commands in this server? You can re-enable them before saving.')) return;
+        userConfig.disabled_commands = (userConfig.commands || []).map(function (cmd) { return cmd.name; });
+        renderUserConfig();
+        markUserConfigDirty();
       });
     }
 
@@ -1325,14 +1630,15 @@
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         if ($('#app') && !$('#app').hidden) {
           event.preventDefault();
-          if (dirty) saveConfig();
+          if (role === 'admin' && dirty) saveConfig();
+          else if (role !== 'admin' && activeView === 'configure' && userConfigDirty) saveUserConfig();
         }
       }
       if (event.key === 'Escape') closeSidebar();
     });
 
     window.addEventListener('beforeunload', function (event) {
-      if (dirty) {
+      if (dirty || userConfigDirty) {
         event.preventDefault();
         event.returnValue = '';
       }

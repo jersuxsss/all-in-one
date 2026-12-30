@@ -1,7 +1,7 @@
 use crate::commands::{Category, CommandSpec, all};
 use crate::ctx::Ctx;
 use crate::model::{Button, Card, Form, FormField, Menu};
-use crate::siteconfig::SiteConfig;
+use crate::siteconfig::{ServerConfig, SiteConfig};
 use crate::ui::{BRAND, GREEN, MessagePayload, PURPLE, error_card};
 use crate::util::format_duration;
 use anyhow::Result;
@@ -33,15 +33,22 @@ fn invite_button(ctx: &Ctx) -> Button {
     Button::link("➕ Invite All In One", ctx.bot.invite_url())
 }
 
-fn enabled_specs(site: &SiteConfig) -> Vec<CommandSpec> {
+fn enabled_specs(site: &SiteConfig, server_config: &ServerConfig) -> Vec<CommandSpec> {
     all()
         .into_iter()
-        .filter(|spec| !site.command_disabled(spec.name))
+        .filter(|spec| !server_config.merged_disabled(site, spec.name))
         .collect()
 }
 
-fn spec_about(site: &SiteConfig, spec: &CommandSpec) -> String {
-    site.command_about(spec.name, spec.about)
+fn spec_about(site: &SiteConfig, server_config: &ServerConfig, spec: &CommandSpec) -> String {
+    server_config.merged_about(site, spec.name, spec.about)
+}
+
+async fn server_config_for(ctx: &Ctx) -> ServerConfig {
+    match ctx.server.as_ref() {
+        Some(server) => ctx.bot.server_config(&server.id).await,
+        None => ServerConfig::default(),
+    }
 }
 
 async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
@@ -49,7 +56,8 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
     let page = page % categories.len();
     let category = categories[page];
     let site = ctx.bot.site_config().await;
-    let specs = enabled_specs(&site);
+    let server_config = server_config_for(ctx).await;
+    let specs = enabled_specs(&site, &server_config);
     let server_count = ctx.bot.servers.read().await.len();
 
     let intro = Card::new(format!("✨ {}", site.site.site_name))
@@ -80,7 +88,10 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
     } else {
         directory = directory.text(category.description());
         for spec in &page_specs {
-            directory = directory.field(format!("/{}", spec.name), spec_about(&site, spec));
+            directory = directory.field(
+                format!("/{}", spec.name),
+                spec_about(&site, &server_config, spec),
+            );
         }
     }
     directory = directory.footer("Pick a command in the menu for details");
@@ -102,7 +113,11 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
     for spec in &page_specs {
         menu = menu.choice(
             spec.name,
-            format!("/{} — {}", spec.name, spec_about(&site, spec)),
+            format!(
+                "/{} — {}",
+                spec.name,
+                spec_about(&site, &server_config, spec)
+            ),
         );
     }
 
@@ -114,7 +129,8 @@ async fn help_page(page: usize, ctx: &Ctx) -> MessagePayload {
 
 async fn detail_payload(spec: &CommandSpec, ctx: &Ctx) -> MessagePayload {
     let site = ctx.bot.site_config().await;
-    let about = spec_about(&site, spec);
+    let server_config = server_config_for(ctx).await;
+    let about = spec_about(&site, &server_config, spec);
     let mut card = Card::new(format!("🔎 /{}", spec.name))
         .text(about)
         .color(PURPLE)
@@ -151,7 +167,8 @@ async fn about_payload(ctx: &Ctx) -> MessagePayload {
     let uptime = ctx.bot.started_at.elapsed().as_secs() as i64;
     let server_count = ctx.bot.servers.read().await.len();
     let site = ctx.bot.site_config().await;
-    let enabled = enabled_specs(&site).len();
+    let server_config = server_config_for(ctx).await;
+    let enabled = enabled_specs(&site, &server_config).len();
     let mut card = Card::new("ℹ️ About All In One")
         .text("All In One is your all-in-one companion for Matador: server insights, profiles, calculators, converters, games, live polls, reminders, notes, images and live lookups — everything you need in one polished bot.")
         .color(BRAND)
@@ -179,6 +196,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
     let name = ctx.interaction.name.clone();
     let parts: Vec<&str> = name.split(':').collect();
     let site = ctx.bot.site_config().await;
+    let server_config = server_config_for(&ctx).await;
     match parts.get(1).copied().unwrap_or("") {
         "page" => {
             let page = parts
@@ -191,7 +209,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
             ctx.update(about_payload(&ctx).await).await?;
         }
         "random" => {
-            let specs = enabled_specs(&site);
+            let specs = enabled_specs(&site, &server_config);
             let picked = if specs.is_empty() {
                 None
             } else {
@@ -206,7 +224,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
         "jump" => {
             let target = ctx.values.first().cloned().unwrap_or_default();
             if let Some(spec) = crate::commands::find(&target)
-                && !site.command_disabled(spec.name)
+                && !server_config.merged_disabled(&site, spec.name)
             {
                 ctx.update(detail_payload(&spec, &ctx).await).await?;
             } else {
@@ -216,7 +234,7 @@ pub async fn on_component(ctx: Ctx) -> Result<()> {
         "cmd" => {
             let target = parts.get(2).copied().unwrap_or("");
             if let Some(spec) = crate::commands::find(target)
-                && !site.command_disabled(spec.name)
+                && !server_config.merged_disabled(&site, spec.name)
             {
                 ctx.update(detail_payload(&spec, &ctx).await).await?;
             } else {

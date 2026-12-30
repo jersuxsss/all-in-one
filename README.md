@@ -20,7 +20,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/rust-1.94%2B-orange.svg?logo=rust&logoColor=white" alt="Rust 1.94+">
   <img src="https://img.shields.io/badge/commands-71-ff69b4.svg" alt="71 commands">
-  <img src="https://img.shields.io/badge/tests-88%20passing-brightgreen.svg" alt="88 tests passing">
+  <img src="https://img.shields.io/badge/tests-91%20passing-brightgreen.svg" alt="91 tests passing">
   <a href="https://jersuxstudios.podu.dev"><img src="https://img.shields.io/badge/website-jersuxstudios.podu.dev-c6f36b.svg" alt="Website"></a>
   <a href="https://jersuxstudios.podu.dev/dashboard"><img src="https://img.shields.io/badge/dashboard-Command%20Deck-48e5d5.svg" alt="Dashboard"></a>
 </p>
@@ -123,6 +123,7 @@ All In One ships with an English-only public website and a private, fully config
 - **Dashboard** — `/dashboard` — sign in with **Matador OAuth2** (Authorization Code + PKCE) or with the admin password (first-run setup on `/dashboard`, stored as a salted hash in SQLite). Manage:
   - **Overview**: live stats, bot/gateway status, top commands and recent audit activity.
   - **Servers**: every server the bot can see, the servers your Matador account belongs to, which ones already have the bot and one-click invite links for the rest.
+  - **Configure** (normal users): pick a server you own or administer, enable/disable commands for that server and override command descriptions. Per-server overrides apply immediately to commands and `/help` without changing global settings.
   - **Site**: identity, meta tags, hero, ticker, footer and offline screen.
   - **Commands**: enable/disable any of the 71 commands and override its description; saving syncs with Matador automatically.
   - **Support & tickets**: support button toggle, ticket system toggle, support server/channel/role IDs, invite, GitHub and public URLs, ticket copy and maintenance mode.
@@ -130,7 +131,7 @@ All In One ships with an English-only public website and a private, fully config
   - **Appearance**: 12-color palette, grain, custom cursor, preloader, ticker and animations, with live preview.
   - **Security**: change password, inspect session state and sign out.
   - **Audit log**: every login, config change, sync and password change is recorded.
-- **Matador roles**: Matador users can view the overview and their servers. Admins — the support server owner/admin, an admin of a server the bot is in, the first Matador admin to claim access, or a password session — can edit configuration; other Matador accounts are read-only viewers.
+- **Owner and user decks**: Matador user `130666920088174592` (override with `DASHBOARD_OWNER_ID`) always gets the full owner/admin menu. Other Matador accounts get the normal user menu: Overview, Servers and Configure for servers they own or administer (Matador owner or admin permission bit). Password sessions remain an owner/admin fallback.
 - **Matador OAuth setup**: register `<public_url>/api/auth/matador/callback` as an OAuth2 redirect URI in the Matador developer portal and set `MATADOR_CLIENT_SECRET` (and optionally `MATADOR_REDIRECT_URI`) in `.env`. Production uses `https://jersuxstudios.podu.dev/api/auth/matador/callback`; the bot embeds (`/help`, `/about`, `/support`) and website links use the configured `bot.public_url`.
 - **Live bot integration**: maintenance mode, disabled commands, command descriptions, support button, ticket toggles, ticket prefix/copy and support links all take effect without restarting the bot. Support invite URLs are refreshed when the support configuration changes.
 - **Local preview**: `cargo run -- --web-only` serves the website and dashboard without connecting the gateway or registering commands, using `data/` for its database. Set `DASHBOARD_PORT` to choose another port.
@@ -142,6 +143,7 @@ All In One ships with an English-only public website and a private, fully config
 | `DASHBOARD_PORT` | `28571` | TCP port for the website and dashboard. |
 | `DASHBOARD_BIND` | `0.0.0.0` | Bind address. Use `127.0.0.1` behind a reverse proxy. |
 | `DASHBOARD_PASSWORD` | — | Optional bootstrap admin password. If unset, configure it on the first visit to `/dashboard` (recommended). Once a password is saved from the dashboard, the stored hash takes precedence. |
+| `DASHBOARD_OWNER_ID` | `130666920088174592` | Matador user id that receives the full owner/admin deck. Other Matador users get the normal user deck with per-server configuration for servers they manage. |
 | `MATADOR_CLIENT_ID` | app id | OAuth2 client id used by Matador sign-in; falls back to the bot app id. |
 | `MATADOR_CLIENT_SECRET` | — | OAuth2 client secret for the token exchange; keep it private. |
 | `MATADOR_REDIRECT_URI` | `<public_url>/api/auth/matador/callback` | OAuth2 callback registered in the Matador developer portal. |
@@ -350,6 +352,7 @@ https://matador.chat/authorize?client_id=<your_app_id>&scope=bot+commands&permis
 | `DASHBOARD_PORT` | no | Website/dashboard port, defaults to `28571`. |
 | `DASHBOARD_BIND` | no | Website/dashboard bind address, defaults to `0.0.0.0`. |
 | `DASHBOARD_PASSWORD` | no | Optional bootstrap admin password; otherwise set it on first visit to `/dashboard`. |
+| `DASHBOARD_OWNER_ID` | no | Matador user id for the owner/admin deck, defaults to `130666920088174592`. |
 
 ## Deployment
 

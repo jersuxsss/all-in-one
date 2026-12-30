@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+### Added
+
+- **Owner-gated admin deck**: Matador user `130666920088174592` (overridable with `DASHBOARD_OWNER_ID`) always signs in with the full admin menu. Other Matador accounts get the normal user menu; password sessions remain owner/admin fallback.
+- **Normal user deck**: Overview and Servers plus a new **Configure** view for Matador users who own or administer servers. Users pick a server they manage, enable/disable commands for it and override command descriptions.
+- **Per-server configuration** stored as `server_config:<server_id>` in SQLite, with `/api/user/server-config` GET/PUT endpoints protected by Matador server admin permissions. Overrides merge with global settings in command dispatch, `/help`, `/about` and `/stats`.
+- Tests for owner role gating, per-server permissions and server config validation/merging (91 tests total).
+
+### Changed
+
+- Matador admin role is no longer granted automatically to support-server or bot-server admins; only the owner account sees the admin menu.
+- Dashboard labels distinguish Owner and User; normal user overview copy and menu are tailored to server owners.
+
+### Fixed
+
+- Bumped version to `0.5.0`.
+
 ## [0.4.3] - 2026-12-30
 
 ### Added

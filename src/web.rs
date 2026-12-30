@@ -1,6 +1,6 @@
 use crate::bot::Bot;
 use crate::commands;
-use crate::siteconfig::SiteConfig;
+use crate::siteconfig::{ServerConfig, SiteConfig};
 use axum::extract::{DefaultBodyLimit, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
@@ -32,6 +32,7 @@ const LOGO_PNG: &[u8] = include_bytes!("../assets/logo.png");
 const OG_PNG: &[u8] = include_bytes!("../assets/og.png");
 const FAVICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#060b14"/><circle cx="32" cy="32" r="18" fill="none" stroke="#c6f36b" stroke-width="2" stroke-dasharray="3 6"/><path d="M23 41 L32 20 L41 41 M27 34 H37" fill="none" stroke="#c6f36b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="14" r="4" fill="#ff6b57"/></svg>"##;
 
+const DEFAULT_OWNER_MATADOR_ID: &str = "130666920088174592";
 const SESSION_TTL_SECONDS: i64 = 7 * 86_400;
 const PASSWORD_ROUNDS: usize = 24_000;
 const LOGIN_WINDOW_SECONDS: i64 = 300;
@@ -171,6 +172,10 @@ fn router(state: WebState) -> Router {
         .route("/api/auth/matador/start", get(matador_start))
         .route("/api/auth/matador/callback", get(matador_callback))
         .route("/api/matador/servers", get(matador_servers))
+        .route(
+            "/api/user/server-config",
+            get(user_server_config_get).put(user_server_config_put),
+        )
         .route("/api/admin/overview", get(admin_overview))
         .route(
             "/api/admin/config",
@@ -462,7 +467,7 @@ async fn require_admin(state: &WebState, headers: &HeaderMap) -> Result<Session,
     if session.role != SessionRole::Admin {
         return Err(json_error(
             StatusCode::FORBIDDEN,
-            "Administrator access required. Sign in with a Matador account that manages this bot, or use the admin password.",
+            "Owner access required. Sign in with the owner's Matador account or use the admin password.",
         ));
     }
     Ok(session)
@@ -1122,56 +1127,32 @@ fn normalize_media(base_url: &str, value: &str) -> String {
     format!("{base}/api/v1/media/{id}")
 }
 
-async fn load_matador_admin_ids(state: &WebState) -> Vec<String> {
-    match state.bot.db.get_setting("matador_admin_ids").await {
-        Ok(Some(raw)) => serde_json::from_str::<Vec<String>>(&raw).unwrap_or_default(),
-        _ => Vec::new(),
-    }
+fn owner_matador_id() -> String {
+    std::env::var("DASHBOARD_OWNER_ID")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_OWNER_MATADOR_ID.to_string())
 }
 
-async fn remember_matador_admin(state: &WebState, user_id: &str) {
-    let mut ids = load_matador_admin_ids(state).await;
-    if ids.iter().any(|id| id == user_id) {
-        return;
-    }
-    ids.push(user_id.to_string());
-    if let Ok(raw) = serde_json::to_string(&ids)
-        && let Err(err) = state.bot.db.set_setting("matador_admin_ids", &raw).await
-    {
-        tracing::warn!("could not store matador admin ids: {err:#}");
-    }
+fn matador_is_admin(user_id: &str) -> bool {
+    !user_id.is_empty() && user_id == owner_matador_id()
 }
 
-async fn matador_is_admin(state: &WebState, user_id: &str, servers: &[MatadorServer]) -> bool {
-    if user_id.is_empty() {
-        return false;
-    }
-    let admin_ids = load_matador_admin_ids(state).await;
-    if admin_ids.iter().any(|id| id == user_id) {
+fn session_manages_server(session: &Session, server_id: &str) -> bool {
+    if session.role == SessionRole::Admin {
         return true;
     }
-    let site = state.bot.site_config().await;
-    let support_id = site.bot.support_server_id.trim();
-    if !support_id.is_empty()
-        && servers.iter().any(|server| {
-            server.id == support_id && (server.owner || has_admin_permissions(&server.permissions))
+    session
+        .matador
+        .as_ref()
+        .map(|matador| {
+            matador.servers.iter().any(|server| {
+                server.id == server_id
+                    && (server.owner || has_admin_permissions(&server.permissions))
+            })
         })
-    {
-        remember_matador_admin(state, user_id).await;
-        return true;
-    }
-    if admin_ids.is_empty() {
-        let bot_servers = state.bot.servers.read().await;
-        let manages_bot_server = servers.iter().any(|server| {
-            bot_servers.contains_key(&server.id)
-                && (server.owner || has_admin_permissions(&server.permissions))
-        });
-        if manages_bot_server {
-            remember_matador_admin(state, user_id).await;
-            return true;
-        }
-    }
-    false
+        .unwrap_or(false)
 }
 
 async fn refresh_matador_token(
@@ -1276,7 +1257,7 @@ async fn matador_callback(
                 Vec::new()
             }
         };
-    let admin = matador_is_admin(&state, &user_id, &servers).await;
+    let admin = matador_is_admin(&user_id);
     let role = if admin {
         SessionRole::Admin
     } else {
@@ -1442,6 +1423,139 @@ async fn matador_servers(State(state): State<WebState>, headers: HeaderMap) -> R
             "user_servers": user_servers,
             "shared_count": shared_count,
             "user_server_count": user_server_count,
+        }),
+    )
+}
+
+#[derive(Deserialize)]
+struct ServerConfigQuery {
+    #[serde(default)]
+    server_id: String,
+}
+
+#[derive(Deserialize)]
+struct ServerConfigBody {
+    #[serde(default)]
+    server_id: String,
+    #[serde(default)]
+    disabled_commands: Vec<String>,
+    #[serde(default)]
+    command_about: HashMap<String, String>,
+}
+
+fn valid_server_id(server_id: &str) -> bool {
+    !server_id.is_empty()
+        && server_id.len() <= 64
+        && server_id
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+}
+
+async fn server_display_name(state: &WebState, session: &Session, server_id: &str) -> String {
+    if let Some(server) = state.bot.servers.read().await.get(server_id) {
+        return server.name.clone();
+    }
+    if let Some(matador) = &session.matador
+        && let Some(server) = matador.servers.iter().find(|server| server.id == server_id)
+    {
+        return server.name.clone();
+    }
+    server_id.to_string()
+}
+
+async fn user_server_config_get(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Query(query): Query<ServerConfigQuery>,
+) -> Response {
+    let session = match require_auth(&state, &headers).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
+    let server_id = query.server_id.trim();
+    if !valid_server_id(server_id) {
+        return json_error(StatusCode::BAD_REQUEST, "A valid server id is required");
+    }
+    if !session_manages_server(&session, server_id) {
+        return json_error(
+            StatusCode::FORBIDDEN,
+            "You need admin permissions in that server to configure it",
+        );
+    }
+    let config = state.bot.server_config(server_id).await;
+    let commands: Vec<Value> = commands::all()
+        .into_iter()
+        .map(|spec| {
+            json!({
+                "name": spec.name,
+                "default_about": spec.about,
+                "usage": spec.usage,
+                "example": spec.example,
+                "category": spec.category.title(),
+                "category_label": spec.category.label(),
+            })
+        })
+        .collect();
+    let server_name = server_display_name(&state, &session, server_id).await;
+    json_response(
+        StatusCode::OK,
+        json!({
+            "server_id": server_id,
+            "server_name": server_name,
+            "disabled_commands": config.disabled_commands,
+            "command_about": config.command_about,
+            "commands": commands,
+        }),
+    )
+}
+
+async fn user_server_config_put(
+    State(state): State<WebState>,
+    headers: HeaderMap,
+    Json(body): Json<ServerConfigBody>,
+) -> Response {
+    let session = match require_auth(&state, &headers).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
+    let server_id = body.server_id.trim();
+    if !valid_server_id(server_id) {
+        return json_error(StatusCode::BAD_REQUEST, "A valid server id is required");
+    }
+    if !session_manages_server(&session, server_id) {
+        return json_error(
+            StatusCode::FORBIDDEN,
+            "You need admin permissions in that server to configure it",
+        );
+    }
+    let mut config = ServerConfig {
+        disabled_commands: body.disabled_commands,
+        command_about: body.command_about,
+    };
+    if let Err(message) = config.validate() {
+        return json_error(StatusCode::BAD_REQUEST, &message);
+    }
+    if let Err(err) = state.bot.set_server_config(server_id, &config).await {
+        tracing::error!("could not save server config for {server_id}: {err:#}");
+        return json_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not save server configuration",
+        );
+    }
+    let server_name = server_display_name(&state, &session, server_id).await;
+    audit(
+        &state.bot,
+        "server_config",
+        &format!("Updated per-server command settings for {server_name} ({server_id})"),
+    )
+    .await;
+    json_response(
+        StatusCode::OK,
+        json!({
+            "server_id": server_id,
+            "server_name": server_name,
+            "disabled_commands": config.disabled_commands,
+            "command_about": config.command_about,
         }),
     )
 }
@@ -1783,6 +1897,68 @@ mod tests {
         assert_eq!(servers[0].permissions, "8");
         assert_eq!(servers[1].id, "2");
         assert_eq!(servers[1].permissions, "0");
+    }
+
+    #[test]
+    fn owner_matador_id_controls_admin_role() {
+        assert_eq!(owner_matador_id(), DEFAULT_OWNER_MATADOR_ID);
+        assert!(matador_is_admin(DEFAULT_OWNER_MATADOR_ID));
+        assert!(!matador_is_admin("123"));
+        assert!(!matador_is_admin(""));
+    }
+
+    #[test]
+    fn server_permissions_allow_managed_servers_for_users() {
+        let matador = MatadorSession {
+            id: "42".into(),
+            name: "User".into(),
+            username: "user".into(),
+            avatar: String::new(),
+            email: String::new(),
+            access_token: String::new(),
+            refresh_token: String::new(),
+            token_expires_at: 0,
+            servers: vec![
+                MatadorServer {
+                    id: "1".into(),
+                    name: "Owned".into(),
+                    icon: String::new(),
+                    owner: true,
+                    permissions: "0".into(),
+                },
+                MatadorServer {
+                    id: "2".into(),
+                    name: "Managed".into(),
+                    icon: String::new(),
+                    owner: false,
+                    permissions: "8".into(),
+                },
+                MatadorServer {
+                    id: "3".into(),
+                    name: "Member".into(),
+                    icon: String::new(),
+                    owner: false,
+                    permissions: "0".into(),
+                },
+            ],
+        };
+        let user = Session {
+            token: "user-token".into(),
+            expires_at: 0,
+            role: SessionRole::Viewer,
+            matador: Some(matador),
+        };
+        assert!(session_manages_server(&user, "1"));
+        assert!(session_manages_server(&user, "2"));
+        assert!(!session_manages_server(&user, "3"));
+        assert!(!session_manages_server(&user, "9"));
+        let owner = Session {
+            token: "owner-token".into(),
+            expires_at: 0,
+            role: SessionRole::Admin,
+            matador: None,
+        };
+        assert!(session_manages_server(&owner, "9"));
     }
 
     #[test]

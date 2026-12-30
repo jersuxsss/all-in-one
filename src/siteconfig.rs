@@ -828,7 +828,7 @@ impl Default for Content {
     fn default() -> Self {
         Self {
             notice_enabled: true,
-            notice_text: "Version v0.4.3 is live at jersuxstudios.podu.dev — fresh Signal Deck design and Matador sign-in.".into(),
+            notice_text: "Version v0.5.0 is live: the owner deck for Iker and a user deck with per-server configuration for everyone else.".into(),
             notice_link_label: "READ THE LOG".into(),
             notice_link_href: "#changelog".into(),
             manifesto_index: "01".into(),
@@ -990,6 +990,16 @@ impl Default for Content {
             changelog_desc: "A quick look at what changed lately. Full history lives on GitHub.".into(),
             changelog: vec![
                 ChangelogItem {
+                    version: "v0.5.0".into(),
+                    date: "2026-12-30".into(),
+                    title: "Owner deck and user server configuration".into(),
+                    items: vec![
+                        "The owner account (130666920088174592) always sees the full admin deck; other Matador users get the normal user deck.".into(),
+                        "Normal users can configure disabled commands and custom descriptions for each server they manage.".into(),
+                        "Per-server overrides apply immediately to commands and /help without touching global settings.".into(),
+                    ],
+                },
+                ChangelogItem {
                     version: "v0.4.3".into(),
                     date: "2026-12-30".into(),
                     title: "Official domain and rich link embeds".into(),
@@ -1131,6 +1141,64 @@ pub struct ChangelogItem {
 pub struct CommandSettings {
     pub disabled: Vec<String>,
     pub about: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct ServerConfig {
+    pub disabled_commands: Vec<String>,
+    pub command_about: HashMap<String, String>,
+}
+
+impl ServerConfig {
+    pub fn command_disabled(&self, name: &str) -> bool {
+        self.disabled_commands
+            .iter()
+            .any(|command| command.eq_ignore_ascii_case(name))
+    }
+
+    pub fn merged_disabled(&self, site: &SiteConfig, name: &str) -> bool {
+        site.command_disabled(name) || self.command_disabled(name)
+    }
+
+    pub fn merged_about(&self, site: &SiteConfig, name: &str, default: &str) -> String {
+        self.command_about
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.clone())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| site.command_about(name, default))
+    }
+
+    pub fn validate(&mut self) -> Result<(), String> {
+        let valid: Vec<String> = crate::commands::all()
+            .into_iter()
+            .map(|spec| spec.name.to_lowercase())
+            .collect();
+        let mut disabled = Vec::new();
+        for raw in &self.disabled_commands {
+            let name = raw.trim().trim_start_matches('/').to_lowercase();
+            if valid.iter().any(|item| item == &name) && !disabled.contains(&name) {
+                disabled.push(name);
+            }
+        }
+        self.disabled_commands = disabled;
+        let mut about = HashMap::new();
+        for (raw_name, raw_text) in std::mem::take(&mut self.command_about) {
+            let name = raw_name.trim().trim_start_matches('/').to_lowercase();
+            if !valid.iter().any(|item| item == &name) {
+                continue;
+            }
+            let text = raw_text.trim();
+            if text.is_empty() {
+                continue;
+            }
+            check_len(text, 300, "server command description", false)?;
+            about.insert(name, text.to_string());
+        }
+        self.command_about = about;
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -1386,6 +1454,39 @@ mod tests {
         config.bot.ticket_prefix = "   ".into();
         config.validate().unwrap();
         assert_eq!(config.bot.ticket_prefix, "ticket-");
+    }
+
+    #[test]
+    fn server_config_validates_and_merges_with_global() {
+        let mut site = SiteConfig::default();
+        site.commands.disabled = vec!["ping".into()];
+        site.commands
+            .about
+            .insert("help".into(), "Global help".into());
+        let mut server = ServerConfig {
+            disabled_commands: vec!["/TRIVIA".into(), "trivia".into(), "nope".into()],
+            command_about: HashMap::from([
+                ("help".into(), "Server help".into()),
+                ("qr".into(), "Server QR".into()),
+                ("bad".into(), "Ignored".into()),
+                ("ping".into(), "   ".into()),
+            ]),
+        };
+        server.validate().unwrap();
+        assert_eq!(server.disabled_commands, vec!["trivia".to_string()]);
+        assert_eq!(server.command_about.len(), 2);
+        assert!(server.merged_disabled(&site, "ping"));
+        assert!(server.merged_disabled(&site, "trivia"));
+        assert!(!server.merged_disabled(&site, "help"));
+        assert_eq!(
+            server.merged_about(&site, "help", "Default help"),
+            "Server help"
+        );
+        assert_eq!(
+            server.merged_about(&site, "ping", "Default ping"),
+            "Default ping"
+        );
+        assert_eq!(server.merged_about(&site, "qr", "Default QR"), "Server QR");
     }
 
     #[test]

@@ -38,9 +38,13 @@ async fn build_payload(ctx: &Ctx) -> MessagePayload {
     let uptime = ctx.bot.started_at.elapsed().as_secs() as i64;
     let servers = ctx.bot.servers.read().await.len();
     let site = ctx.bot.site_config().await;
+    let server_config = match ctx.server.as_ref() {
+        Some(server) => ctx.bot.server_config(&server.id).await,
+        None => crate::siteconfig::ServerConfig::default(),
+    };
     let enabled_commands = crate::commands::all()
         .into_iter()
-        .filter(|spec| !site.command_disabled(spec.name))
+        .filter(|spec| !server_config.merged_disabled(&site, spec.name))
         .count();
     let top_text = if top.is_empty() {
         "No commands yet".to_string()

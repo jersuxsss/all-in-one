@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::ctx::Ctx;
 use crate::db::Db;
 use crate::model::{BotInfo, Channel, Interaction, Member, Server, User};
-use crate::siteconfig::SiteConfig;
+use crate::siteconfig::{ServerConfig, SiteConfig};
 use crate::store::Store;
 use crate::ui::{MessagePayload, error_card};
 use anyhow::Result;
@@ -131,6 +131,20 @@ impl Bot {
 
     pub async fn site_config(&self) -> SiteConfig {
         self.site.read().await.clone()
+    }
+
+    pub async fn server_config(&self, server_id: &str) -> ServerConfig {
+        let key = format!("server_config:{}", server_id.trim());
+        match self.db.get_setting(&key).await {
+            Ok(Some(raw)) => serde_json::from_str::<ServerConfig>(&raw).unwrap_or_default(),
+            _ => ServerConfig::default(),
+        }
+    }
+
+    pub async fn set_server_config(&self, server_id: &str, config: &ServerConfig) -> Result<()> {
+        let key = format!("server_config:{}", server_id.trim());
+        let raw = serde_json::to_string(config)?;
+        self.db.set_setting(&key, &raw).await
     }
 
     pub async fn replace_site_config(&self, config: SiteConfig) -> Result<()> {
@@ -456,6 +470,10 @@ impl Bot {
             _ => false,
         };
         let site = self.site_config().await;
+        let server_config = match ctx.server.as_ref() {
+            Some(server) => self.server_config(&server.id).await,
+            None => ServerConfig::default(),
+        };
         if site.bot.maintenance_mode {
             let allowed = site.bot.maintenance_allow_support
                 && (name == "support" || name.starts_with("ticket:"));
@@ -478,7 +496,7 @@ impl Bot {
         } else if kind == "suggest" {
             Ok(())
         } else if let Some(spec) = commands::find(&name) {
-            if site.command_disabled(spec.name) {
+            if server_config.merged_disabled(&site, spec.name) {
                 ctx.reply_private(MessagePayload::new().card(error_card(
                     "Command disabled",
                     "This command is temporarily disabled. Run /help to see what is available.",

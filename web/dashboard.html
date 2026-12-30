@@ -59,13 +59,13 @@
           <a href="/" class="mono">BACK TO SITE ↗</a>
         </div>
         <h2 id="auth-title">Sign in to Command Deck</h2>
-        <p id="auth-sub" class="auth__sub">Continue with Matador to see the bot servers and your own servers, or use the admin password.</p>
+        <p id="auth-sub" class="auth__sub">Continue with Matador to see the bot servers, manage your own servers and configure All In One, or use the owner password.</p>
         <a class="btn btn--matador auth__matador" id="matador-login-btn" href="/api/auth/matador/start">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V7l8 6 8-6v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45"/></svg>
           <span>Continue with Matador</span><i>→</i>
         </a>
         <p class="auth__matador-note mono" id="matador-login-note">OAuth 2.0 + PKCE · scopes: identify + servers</p>
-        <div class="auth__divider mono" id="auth-divider"><span>OR USE ADMIN PASSWORD</span></div>
+        <div class="auth__divider mono" id="auth-divider"><span>OR USE OWNER PASSWORD</span></div>
         <form id="auth-form" novalidate>
           <label class="field" id="field-password">
             <span>PASSWORD</span>
@@ -99,6 +99,7 @@
       <nav class="sidebar__nav" aria-label="Dashboard sections">
         <button type="button" class="nav-item is-active" data-view-btn="overview"><span class="mono">01</span><span>Overview</span></button>
         <button type="button" class="nav-item" data-view-btn="servers"><span class="mono">02</span><span>Servers</span></button>
+        <button type="button" class="nav-item" data-view-btn="configure" data-user-only><span class="mono">03</span><span>Configure</span></button>
         <button type="button" class="nav-item" data-view-btn="site" data-admin-only><span class="mono">03</span><span>Site</span></button>
         <button type="button" class="nav-item" data-view-btn="commands" data-admin-only><span class="mono">04</span><span>Commands</span></button>
         <button type="button" class="nav-item" data-view-btn="support" data-admin-only><span class="mono">05</span><span>Support &amp; tickets</span></button>
@@ -154,15 +155,15 @@
             <div>
               <span class="mono">SIGNED IN</span>
               <strong id="welcome-name">Matador user</strong>
-              <small id="welcome-role">Viewer</small>
+              <small id="welcome-role">User</small>
             </div>
             <a class="btn btn--outline-dark btn--sm" href="/api/auth/matador/start" id="welcome-reconnect" hidden><span>RECONNECT MATADOR</span><i>→</i></a>
           </div>
           <div class="hero-strip">
             <div>
-              <span class="mono">LIVE OVERVIEW</span>
-              <h2>Everything under control. <em>And in sight.</em></h2>
-              <p>Bot status, the website and the living archive in real time. Data refreshes when you press Refresh or after saving.</p>
+              <span class="mono" id="overview-hero-kicker">LIVE OVERVIEW</span>
+              <h2 id="overview-hero-title">Everything under control. <em>And in sight.</em></h2>
+              <p id="overview-hero-desc">Bot status, the website and the living archive in real time. Data refreshes when you press Refresh or after saving.</p>
             </div>
             <div class="hero-strip__actions">
               <button type="button" class="btn btn--dark" id="overview-sync-btn" data-admin-only><span>SYNC COMMANDS</span><i>↻</i></button>
@@ -240,6 +241,51 @@
               </div>
               <div class="server-cards" id="user-servers-list"></div>
             </article>
+          </div>
+        </section>
+
+        <!-- USER CONFIGURATION -->
+        <section class="view" data-view="configure" data-user-only>
+          <div class="view-head">
+            <div>
+              <span class="mono">03 · SERVER CONFIGURATION</span>
+              <h2>Make All In One fit your server.</h2>
+              <p>Choose a server you manage. These overrides only change how the bot behaves in that server — global settings stay with the owner.</p>
+            </div>
+            <div class="view-head__actions">
+              <button type="button" class="btn btn--gold" id="user-config-save" disabled><span>SAVE SERVER SETTINGS</span><i>⌘S</i></button>
+            </div>
+          </div>
+
+          <div class="panel" id="user-config-empty" hidden>
+            <div class="editor-empty" id="user-config-empty-text">Sign in with Matador to manage your servers.</div>
+            <div class="view-head__actions" style="margin-top:14px">
+              <a class="btn btn--dark" id="user-config-login" href="/api/auth/matador/start" hidden><span>CONTINUE WITH MATADOR</span><i>→</i></a>
+            </div>
+          </div>
+
+          <div id="user-config-body" hidden>
+            <div class="d-card">
+              <div class="d-card__body" style="padding-top:18px">
+                <label class="field"><span>SERVER YOU MANAGE</span><select id="user-config-server"></select></label>
+                <p class="mono muted" id="user-config-server-meta" style="margin:0;font-size:9px;line-height:1.6"></p>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel__head">
+                <span class="mono">SERVER COMMANDS</span>
+                <span class="mono muted" id="user-config-stats">—</span>
+              </div>
+              <div class="commands-toolbar">
+                <label class="field field--search"><span>SEARCH COMMANDS</span><input type="search" id="user-config-search" placeholder="Name, category or description…" autocomplete="off"></label>
+                <div class="commands-toolbar__actions">
+                  <button type="button" class="btn btn--dark btn--sm" id="user-config-enable-all"><span>ENABLE ALL</span></button>
+                  <button type="button" class="btn btn--dark btn--sm" id="user-config-disable-all"><span>DISABLE ALL</span></button>
+                </div>
+              </div>
+              <div class="cmd-list" id="user-config-list"></div>
+            </div>
           </div>
         </section>
 
@@ -329,7 +375,7 @@
             <label class="field field--search"><span>SEARCH COMMANDS</span><input type="search" id="cmd-search" placeholder="Name, category or description…" autocomplete="off"></label>
             <div class="commands-toolbar__actions">
               <button type="button" class="btn btn--dark btn--sm" id="enable-all-commands"><span>ENABLE ALL</span></button>
-              <button type="button" class="btn btn--dark btn--sm" id="disable-all-commands"><span>DESENABLE ALL</span></button>
+              <button type="button" class="btn btn--dark btn--sm" id="disable-all-commands"><span>DISABLE ALL</span></button>
             </div>
             <span class="mono muted" id="cmd-stats">—</span>
           </div>

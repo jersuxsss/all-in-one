@@ -26,9 +26,13 @@ pub fn handler(ctx: Ctx) -> Pin<Box<dyn Future<Output = Result<()>> + Send>> {
         let support_url = ctx.bot.support_url().await;
         let github = ctx.bot.github_url().await;
         let site = ctx.bot.site_config().await;
+        let server_config = match ctx.server.as_ref() {
+            Some(server) => ctx.bot.server_config(&server.id).await,
+            None => crate::siteconfig::ServerConfig::default(),
+        };
         let enabled = all()
             .into_iter()
-            .filter(|spec| !site.command_disabled(spec.name))
+            .filter(|spec| !server_config.merged_disabled(&site, spec.name))
             .count();
         let public_url = site.bot.public_url.clone();
         let mut card = Card::new("✨ About All In One")
