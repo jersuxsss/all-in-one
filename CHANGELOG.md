@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
+### Added
+
+- **Matador OAuth2 sign-in** on `/dashboard` using Authorization Code + PKCE (S256), with `/api/auth/matador/start`, `/api/auth/matador/callback` and `/api/matador/servers`. Sessions are stored in an HttpOnly `aio_session` cookie (bearer tokens remain supported for API clients).
+- **Servers view** in the dashboard: lists every server the bot can see, the servers the signed-in Matador account belongs to, which servers already have All In One and one-click invite links for the rest.
+- **Roles**: Matador users can view the overview and servers; admins (support server owner/admin, admin of a bot server, first Matador admin to claim access, or password session) can edit configuration. Other Matador accounts are read-only viewers.
+- `MATADOR_CLIENT_SECRET` and `MATADOR_REDIRECT_URI` configuration, plus `matador`/`matador_oauth`/`role` fields in auth status and Matador metadata (`icon_url`, `about`, `role`, `matador`) on overview servers.
+- Tests for schema migration, PKCE vector, cookie/permission/media parsing and OAuth callback helpers (85 tests total).
+
+### Changed
+
+- **New visual identity — «Signal Deck»**: dark navy/ink surfaces, electric lime, cyan and coral accents, Space Grotesk + JetBrains Mono typography, and custom inline SVG illustrations (orbital signal core, Matador server graph, support beacon and CTA target) across the public site, auth screen and dashboard.
+- **English-only copy** across the public site, dashboard, auth screen and default configuration. `SiteConfig` schema version 2 migrates legacy stored configs: existing site name, enabled flag, bot settings and commands are preserved while site/content/appearance are replaced with English Signal Deck defaults, and legacy `#novedades`/`#announcements` references become `#news`.
+- Rebuilt the dashboard UI with the same visual language, a new Command Deck auth screen, sidebar user chip, welcome strip and English navigation labels.
+- Mobile polish: notice bar wraps instead of truncating, responsive dashboard sidebar and server cards.
+
+### Fixed
+
+- **Custom cursor** now initializes after configuration is applied, so it appears and follows the pointer reliably instead of staying hidden.
+- Public assets keep the lowercase `announce` substring out of served HTML, CSS, JS and JSON.
+- Bumped version to `0.4.0`.
+
 ## [0.3.1] - 2026-12-29
 
 ### Fixed

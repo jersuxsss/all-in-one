@@ -1,15 +1,17 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const DEFAULT_GOLD: &str = "#d9a441";
-pub const DEFAULT_RUST: &str = "#c65a2e";
-pub const DEFAULT_TEAL: &str = "#2f8f83";
-pub const DEFAULT_INK: &str = "#0b0806";
-pub const DEFAULT_CREAM: &str = "#f3efdc";
+pub const DEFAULT_GOLD: &str = "#c6f36b";
+pub const DEFAULT_RUST: &str = "#ff6b57";
+pub const DEFAULT_TEAL: &str = "#48e5d5";
+pub const DEFAULT_INK: &str = "#060b14";
+pub const DEFAULT_CREAM: &str = "#f2f4ef";
+pub const SCHEMA_VERSION: u32 = 2;
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct SiteConfig {
+    pub schema_version: u32,
     pub site: SiteInfo,
     pub appearance: Appearance,
     pub content: Content,
@@ -17,7 +19,59 @@ pub struct SiteConfig {
     pub bot: BotSettings,
 }
 
+impl Default for SiteConfig {
+    fn default() -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            site: SiteInfo::default(),
+            appearance: Appearance::default(),
+            content: Content::default(),
+            commands: CommandSettings::default(),
+            bot: BotSettings::default(),
+        }
+    }
+}
+
 impl SiteConfig {
+    pub fn migrate_legacy(raw: &str) -> Option<Self> {
+        let value: serde_json::Value = serde_json::from_str(raw).ok()?;
+        let version = value
+            .get("schema_version")
+            .and_then(|value| value.as_u64())
+            .unwrap_or(0);
+        if version >= u64::from(SCHEMA_VERSION) {
+            return None;
+        }
+        let mut fresh = SiteConfig::default();
+        if let Some(old_site) = value.get("site") {
+            if let Some(name) = old_site.get("site_name").and_then(|value| value.as_str()) {
+                let name = name.trim();
+                if !name.is_empty() {
+                    fresh.site.site_name = name.to_string();
+                }
+            }
+            if let Some(enabled) = old_site.get("enabled").and_then(|value| value.as_bool()) {
+                fresh.site.enabled = enabled;
+            }
+        }
+        if let Some(bot) = value.get("bot")
+            && let Ok(parsed) = serde_json::from_value::<BotSettings>(bot.clone())
+        {
+            fresh.bot = parsed;
+        }
+        if let Some(commands) = value.get("commands")
+            && let Ok(parsed) = serde_json::from_value::<CommandSettings>(commands.clone())
+        {
+            fresh.commands = parsed;
+        }
+        fresh.bot.support_channels_text = fresh
+            .bot
+            .support_channels_text
+            .replace("#novedades", "#news")
+            .replace("#announcements", "#news");
+        Some(fresh)
+    }
+
     pub fn command_disabled(&self, name: &str) -> bool {
         self.commands
             .disabled
@@ -39,6 +93,7 @@ impl SiteConfig {
         let mut value = serde_json::to_value(&*self).map_err(|err| err.to_string())?;
         trim_json(&mut value);
         *self = serde_json::from_value(value).map_err(|err| err.to_string())?;
+        self.schema_version = SCHEMA_VERSION;
 
         self.site.ticker = clean_list(self.site.ticker.clone(), 40);
         self.content.gallery_captions = clean_list(self.content.gallery_captions.clone(), 8);
@@ -600,40 +655,40 @@ impl Default for SiteInfo {
             enabled: true,
             site_name: "All In One".into(),
             brand_mark: "ALL IN ONE".into(),
-            brand_sub: "ARCHIVO VIVO".into(),
-            meta_title: "All In One — Archivo vivo".into(),
-            meta_description: "All In One: el bot todo-en-uno para Matador. 71 comandos, juegos en vivo, herramientas, productividad, imágenes y soporte humano. Un solo bot, todo en orden.".into(),
-            hero_kicker: "ARCHIVO VIVO · 2026".into(),
-            hero_line_1: "ALL IN".into(),
-            hero_line_2: "ONE".into(),
-            hero_hand: "todo en un solo bot…".into(),
-            hero_eyebrow: "HERRAMIENTAS · JUEGOS · PRODUCTIVIDAD · SOPORTE".into(),
-            hero_lede: "El bot que convierte cualquier servidor de Matador en tu lugar favorito: 71 comandos, juegos en vivo, recordatorios, imágenes y soporte humano.".into(),
-            hero_primary_label: "EXPLORAR COMANDOS".into(),
-            hero_primary_href: "#comandos".into(),
-            hero_secondary_label: "ABRIR SOPORTE".into(),
-            hero_secondary_href: "#soporte".into(),
-            hero_invite_label: "AÑADIR AL SERVIDOR".into(),
-            hero_badge: "TODO EN UNO · ALL IN ONE · MATADOR ·".into(),
+            brand_sub: "SIGNAL DECK".into(),
+            meta_title: "All In One — One bot. Everything.".into(),
+            meta_description: "All In One is the everything-bot for Matador: 71 commands, live games, reminders, generated images, lookups and human support, all in one place.".into(),
+            hero_kicker: "MATADOR BOT · 71 COMMANDS · OPEN SOURCE".into(),
+            hero_line_1: "ONE BOT.".into(),
+            hero_line_2: "EVERYTHING.".into(),
+            hero_hand: "one bot, zero clutter…".into(),
+            hero_eyebrow: "TOOLS · GAMES · PRODUCTIVITY · SUPPORT".into(),
+            hero_lede: "All In One turns any Matador server into your favorite place to be: 71 commands, live games, reminders, generated images, live lookups and real human support.".into(),
+            hero_primary_label: "EXPLORE COMMANDS".into(),
+            hero_primary_href: "#commands".into(),
+            hero_secondary_label: "OPEN SUPPORT".into(),
+            hero_secondary_href: "#support".into(),
+            hero_invite_label: "ADD TO MATADOR".into(),
+            hero_badge: "ONE BOT · ALL IN ONE · MATADOR ·".into(),
             hero_badge_core: "AIO".into(),
-            hero_image_caption: "ALL IN ONE · RETRATO OFICIAL".into(),
-            hero_cover_caption: "AIO · 2026".into(),
-            hero_scroll_label: "SCROLL".into(),
-            hero_stats_line: "71 COMANDOS · 7 CATEGORÍAS · SOPORTE HUMANO · CÓDIGO ABIERTO".into(),
+            hero_image_caption: "ALL IN ONE · SIGNAL CORE".into(),
+            hero_cover_caption: "DECK 01 · 2026".into(),
+            hero_scroll_label: "SCROLL TO EXPLORE".into(),
+            hero_stats_line: "71 COMMANDS · 7 CATEGORIES · HUMAN SUPPORT · OPEN SOURCE".into(),
             ticker: vec![
-                "71 COMANDOS".into(),
-                "HERRAMIENTAS".into(),
-                "JUEGOS EN VIVO".into(),
-                "RECORDATORIOS".into(),
-                "NOTAS Y TAREAS".into(),
-                "IMÁGENES GENERADAS".into(),
-                "SOPORTE HUMANO".into(),
-                "CÓDIGO ABIERTO".into(),
+                "71 COMMANDS".into(),
+                "TOOLS".into(),
+                "LIVE GAMES".into(),
+                "REMINDERS".into(),
+                "NOTES & TASKS".into(),
+                "GENERATED IMAGES".into(),
+                "HUMAN SUPPORT".into(),
+                "OPEN SOURCE".into(),
             ],
-            footer_note: "All In One · un solo bot para que tu servidor de Matador tenga de todo, sin ruido y con estilo.".into(),
+            footer_note: "All In One — one bot to give your Matador server everything it needs, without the noise.".into(),
             footer_credit: "Iker (jersuxs) · MIT".into(),
-            offline_title: "Archivo en pausa".into(),
-            offline_text: "El sitio está tomando un respiro. Volvemos enseguida; mientras tanto, All In One sigue disponible en Matador.".into(),
+            offline_title: "Deck offline".into(),
+            offline_text: "The site is taking a short break. All In One is still available on Matador while we are back.".into(),
         }
     }
 }
@@ -664,17 +719,17 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             ink: DEFAULT_INK.into(),
-            ink_2: "#110c08".into(),
-            ink_3: "#19120c".into(),
+            ink_2: "#0b1322".into(),
+            ink_3: "#111c30".into(),
             cream: DEFAULT_CREAM.into(),
-            cream_2: "#e8dfc6".into(),
-            cream_3: "#d8c9a8".into(),
+            cream_2: "#c7d0dd".into(),
+            cream_3: "#8e9bb0".into(),
             gold: DEFAULT_GOLD.into(),
-            amber: "#f0b35a".into(),
+            amber: "#ffd166".into(),
             rust: DEFAULT_RUST.into(),
             teal: DEFAULT_TEAL.into(),
-            teal_deep: "#0e3b38".into(),
-            cobalt: "#2f5bd0".into(),
+            teal_deep: "#0c3b46".into(),
+            cobalt: "#5b8cff".into(),
             grain: true,
             custom_cursor: true,
             preloader: true,
@@ -760,205 +815,223 @@ impl Default for Content {
     fn default() -> Self {
         Self {
             notice_enabled: true,
-            notice_text: "Nueva versión v0.3.1: web pública y dashboard de administración ya disponibles.".into(),
-            notice_link_label: "VER REGISTRO".into(),
+            notice_text: "Version v0.4.0 is live: a fresh Signal Deck design and Matador sign-in are here.".into(),
+            notice_link_label: "READ THE LOG".into(),
             notice_link_href: "#changelog".into(),
             manifesto_index: "01".into(),
-            manifesto_label: "MANIFIESTO".into(),
-            manifesto_meta: "TODO EN UNO → TU SERVIDOR".into(),
-            manifesto_title: "Todo era demasiado. *Por eso* lo volvimos uno.".into(),
-            manifesto_quote: "“Un solo bot, todas las herramientas.”".into(),
+            manifesto_label: "WHY ALL IN ONE".into(),
+            manifesto_meta: "ONE BOT → YOUR SERVER".into(),
+            manifesto_title: "Everything was too much. *So we made it one.*".into(),
+            manifesto_quote: "“One bot. Every tool your server needs.”".into(),
             manifesto_author: "— ALL IN ONE".into(),
-            manifesto_body_1: "All In One nació de una idea simple: que un servidor de Matador no necesite diez bots distintos para estar vivo. Un solo lugar para calcular, convertir, jugar, recordar, crear imágenes, consultar el mundo y pedir ayuda cuando algo falla.".into(),
-            manifesto_body_2: "No es una colección de comandos sueltos: es un archivo vivo. Cada respuesta está cuidada, cada juego guarda su memoria y cada sugerencia tiene un sitio donde ser escuchada. Y ahora también tiene casa propia en la web, con un dashboard desde el que todo se puede ajustar.".into(),
-            manifesto_signature_title: "ARCHIVO VIVO".into(),
-            manifesto_signature_note: "Actualizado en tiempo real desde el dashboard.".into(),
-            manifesto_hand: "todo en un solo bot…".into(),
+            manifesto_body_1: "All In One started with a simple idea: a Matador server should not need ten different bots to feel alive. One place to calculate, convert, play, remember, create images, look up the world and get help when something breaks.".into(),
+            manifesto_body_2: "It is not a pile of loose commands. It is a living toolkit: every reply is considered, every game keeps score and every suggestion has a place to be heard. Now it also has a home on the web and a dashboard where everything can be tuned.".into(),
+            manifesto_signature_title: "SIGNAL DECK".into(),
+            manifesto_signature_note: "Synced live from the dashboard.".into(),
+            manifesto_hand: "one bot, zero clutter…".into(),
             gallery_captions: vec![
-                "ALL IN ONE · RETRATO OFICIAL".into(),
-                "ARCHIVO · TODO EN UNO".into(),
-                "71 COMANDOS · 7 CATEGORÍAS".into(),
-                "SOPORTE · PERSONAS PRIMERO".into(),
+                "ALL IN ONE · SIGNAL CORE".into(),
+                "SIGNAL DECK · 2026".into(),
+                "71 COMMANDS · 7 CATEGORIES".into(),
+                "SUPPORT · PEOPLE FIRST".into(),
             ],
             manifesto_marquee: vec![
-                "HERRAMIENTAS".into(),
-                "JUEGOS".into(),
-                "PRODUCTIVIDAD".into(),
-                "TEXTO".into(),
-                "CONSULTAS".into(),
-                "IMÁGENES".into(),
-                "SOPORTE".into(),
-                "DIVERSIÓN".into(),
+                "TOOLS".into(),
+                "GAMES".into(),
+                "PRODUCTIVITY".into(),
+                "TEXT".into(),
+                "LOOKUPS".into(),
+                "IMAGES".into(),
+                "SUPPORT".into(),
+                "FUN".into(),
             ],
             stats: vec![
                 StatItem {
                     key: "commands_available".into(),
-                    label: "COMANDOS".into(),
-                    note: "listos para usar".into(),
+                    label: "COMMANDS".into(),
+                    note: "ready to use".into(),
                 },
                 StatItem {
                     key: "servers".into(),
-                    label: "SERVIDORES".into(),
-                    note: "donde vive All In One".into(),
+                    label: "SERVERS".into(),
+                    note: "where All In One lives".into(),
                 },
                 StatItem {
                     key: "interactions".into(),
-                    label: "INTERACCIONES".into(),
-                    note: "atendidas en vivo".into(),
+                    label: "INTERACTIONS".into(),
+                    note: "handled live".into(),
                 },
                 StatItem {
                     key: "commands_run".into(),
-                    label: "COMANDOS EJECUTADOS".into(),
-                    note: "desde el primer arranque".into(),
+                    label: "COMMANDS RUN".into(),
+                    note: "since first boot".into(),
                 },
             ],
             commands_index: "02".into(),
-            commands_label: "COMANDOS".into(),
-            commands_meta: "71 COMANDOS · 7 CATEGORÍAS".into(),
-            commands_title: "El arsenal completo. *Sin letra pequeña.*".into(),
-            commands_desc: "Busca por nombre o filtra por categoría. Pulsa cualquier tarjeta para copiar el comando y pégalo en Matador.".into(),
-            commands_placeholder: "Buscar comando, categoría o descripción…".into(),
-            commands_empty: "No hay comandos que coincidan con tu búsqueda.".into(),
+            commands_label: "COMMANDS".into(),
+            commands_meta: "71 COMMANDS · 7 CATEGORIES".into(),
+            commands_title: "The full arsenal. *No fine print.*".into(),
+            commands_desc: "Search by name or filter by category. Click any card to copy the command and paste it in Matador.".into(),
+            commands_placeholder: "Search commands, categories or descriptions…".into(),
+            commands_empty: "No commands match your search.".into(),
             features_index: "03".into(),
-            features_label: "FUNCIONES".into(),
-            features_meta: "DISEÑADO PARA SER USADO".into(),
-            features_title: "Lo que pasa cuando *todo* encaja.".into(),
-            features_desc: "Cada categoría está pensada para resolver algo concreto sin que tengas que salir de Matador.".into(),
-            features_hand: "hecho para durar…".into(),
+            features_label: "FEATURES".into(),
+            features_meta: "BUILT TO BE USED".into(),
+            features_title: "What happens when *everything* fits.".into(),
+            features_desc: "Every category is designed to solve something real without leaving Matador.".into(),
+            features_hand: "made to last…".into(),
             features: vec![
                 FeatureItem {
-                    tag: "01 · HERRAMIENTAS".into(),
-                    title: "Cálculos, texto y datos.".into(),
-                    text: "Calculadora, conversores, hash, Base64, QR, colores, clima, divisas, Wikipedia y mucho más — resueltos en un comando.".into(),
+                    tag: "01 · TOOLS".into(),
+                    title: "Calculations, text and data.".into(),
+                    text: "Calculator, converters, hashing, Base64, QR codes, colors, weather, currency, Wikipedia and more — handled in one command.".into(),
                 },
                 FeatureItem {
-                    tag: "02 · JUEGOS".into(),
-                    title: "Partidas que enganchan.".into(),
-                    text: "Trivia, tres en raya, blackjack, ahorcado, ruleta, piedra-papel-tijera y rankings persistentes para picarse en el servidor.".into(),
+                    tag: "02 · GAMES".into(),
+                    title: "Games that keep score.".into(),
+                    text: "Trivia, tic-tac-toe, blackjack, hangman, slots, rock-paper-scissors and persistent leaderboards for server bragging rights.".into(),
                 },
                 FeatureItem {
-                    tag: "03 · PRODUCTIVIDAD".into(),
-                    title: "Tu servidor, en orden.".into(),
-                    text: "Recordatorios con snooze, listas de tareas y notas personales que sobreviven al reinicio.".into(),
+                    tag: "03 · PRODUCTIVITY".into(),
+                    title: "Your server, in order.".into(),
+                    text: "Reminders with snooze, to-do lists and personal notes that survive restarts.".into(),
                 },
                 FeatureItem {
-                    tag: "04 · IMÁGENES".into(),
-                    title: "Tarjetas hechas a medida.".into(),
-                    text: "Perfiles, marcadores, citas, códigos QR, colores, carteles de buscado y logros generados al instante.".into(),
+                    tag: "04 · IMAGES".into(),
+                    title: "Cards made on the spot.".into(),
+                    text: "Profiles, leaderboards, quotes, QR codes, colors, wanted posters and achievements generated instantly.".into(),
                 },
                 FeatureItem {
-                    tag: "05 · SOPORTE".into(),
-                    title: "Personas detrás del bot.".into(),
-                    text: "Servidor de soporte, tickets privados y un equipo que lee cada sugerencia.".into(),
+                    tag: "05 · SUPPORT".into(),
+                    title: "Real people behind the bot.".into(),
+                    text: "A support server, private tickets and a team that reads every suggestion.".into(),
                 },
                 FeatureItem {
-                    tag: "06 · CÓDIGO ABIERTO".into(),
-                    title: "Transparente por diseño.".into(),
-                    text: "Licencia MIT, código público en GitHub y una comunidad que ayuda a mejorarlo cada semana.".into(),
+                    tag: "06 · OPEN SOURCE".into(),
+                    title: "Transparent by design.".into(),
+                    text: "MIT license, public code on GitHub and a community that helps improve it every week.".into(),
                 },
             ],
             support_index: "04".into(),
-            support_label: "SOPORTE".into(),
-            support_meta: "PERSONAS, NO FORMULARIOS".into(),
-            support_title: "Cuando algo falla, *aparecemos.*".into(),
-            support_desc: "Un servidor de soporte con canales claros, guías fijadas y tickets privados para que nada se pierda.".into(),
+            support_label: "SUPPORT".into(),
+            support_meta: "PEOPLE, NOT FORMS".into(),
+            support_title: "When something breaks, *we show up.*".into(),
+            support_desc: "A support server with clear channels, pinned guides and private tickets so nothing gets lost.".into(),
             support_card_title: "All In One Support".into(),
-            support_card_text: "¿Necesitas ayuda, encontraste un bug o tienes una idea? Entra al servidor de soporte, abre un ticket o curiosea el código.".into(),
-            support_server_label: "SERVIDOR DE SOPORTE".into(),
-            support_ticket_title: "¿Necesitas ayuda con algo concreto?".into(),
-            support_ticket_text: "Desde #support puedes abrir un ticket privado. Se crea un hilo solo para ti y el equipo de soporte, con permisos a medida, para hablar con calma.".into(),
+            support_card_text: "Need help, found a bug or have an idea? Join the support server, open a ticket or browse the code.".into(),
+            support_server_label: "SUPPORT SERVER".into(),
+            support_ticket_title: "Need help with something specific?".into(),
+            support_ticket_text: "From #support you can open a private ticket. A thread is created just for you and the support team, with custom permissions, to talk it through.".into(),
             support_steps: vec![
                 StepItem {
-                    title: "Entra al servidor".into(),
-                    text: "Únete a All In One Support desde el botón de abajo.".into(),
+                    title: "Join the server".into(),
+                    text: "Hop into All In One Support using the button below.".into(),
                 },
                 StepItem {
-                    title: "Abre un ticket".into(),
-                    text: "Pulsa 🎫 Open a ticket en #support y se creará un hilo privado contigo y el equipo.".into(),
+                    title: "Open a ticket".into(),
+                    text: "Press 🎫 Open a ticket in #support and a private thread with you and the team is created.".into(),
                 },
                 StepItem {
-                    title: "Hablamos".into(),
-                    text: "Cuéntanos qué pasó con el mayor detalle posible. Cuando se resuelva, cierra el ticket con un clic.".into(),
+                    title: "Talk it through".into(),
+                    text: "Tell us what happened in as much detail as you can. When it is solved, close the ticket with one click.".into(),
                 },
             ],
-            support_cta_label: "UNIRSE AL SOPORTE".into(),
-            support_github_label: "VER CÓDIGO EN GITHUB".into(),
+            support_cta_label: "JOIN SUPPORT".into(),
+            support_github_label: "VIEW SOURCE ON GITHUB".into(),
             faq_index: "05".into(),
-            faq_label: "GUÍA".into(),
-            faq_meta: "PREGUNTAS FRECUENTES".into(),
-            faq_title: "Todo lo que querías saber. *Y más.*".into(),
-            faq_desc: "Las respuestas rápidas a las dudas más habituales antes de escribirnos.".into(),
-            faq_hand: "preguntas, respuestas…".into(),
+            faq_label: "GUIDE".into(),
+            faq_meta: "FREQUENTLY ASKED".into(),
+            faq_title: "Everything you wanted to know. *And then some.*".into(),
+            faq_desc: "Quick answers to the usual questions before you write to us.".into(),
+            faq_hand: "questions, answers…".into(),
             faq: vec![
                 FaqItem {
-                    question: "¿Qué es All In One?".into(),
-                    answer: "Un bot para Matador que reúne herramientas, juegos, productividad, generación de imágenes, consultas en vivo y soporte en un solo sitio. Funciona con comandos de barra y controles interactivos.".into(),
+                    question: "What is All In One?".into(),
+                    answer: "A bot for Matador that brings tools, games, productivity, image generation, live lookups and support into one place. It works with slash commands and interactive controls.".into(),
                 },
                 FaqItem {
-                    question: "¿Cómo lo añado a mi servidor?".into(),
-                    answer: "Pulsa cualquier botón de «Añadir al servidor» en esta página, autoriza los permisos y elige el servidor. En segundos tendrás los 71 comandos disponibles.".into(),
+                    question: "How do I add it to my server?".into(),
+                    answer: "Press any Add to Matador button on this page, approve the permissions and pick your server. Your 71 commands are ready in seconds.".into(),
                 },
                 FaqItem {
-                    question: "¿Es gratis?".into(),
-                    answer: "Sí. All In One es gratis y de código abierto bajo licencia MIT. No hay funciones de pago ni anuncios.".into(),
+                    question: "Is it free?".into(),
+                    answer: "Yes. All In One is free and open source under the MIT license. There are no paid tiers and no ads.".into(),
                 },
                 FaqItem {
-                    question: "¿Cómo abro un ticket de soporte?".into(),
-                    answer: "Entra al servidor de soporte, ve al canal #support y pulsa el botón «Open a ticket». Se abrirá un hilo privado para ti y el equipo. También puedes usar /support dentro del servidor.".into(),
+                    question: "How do I open a support ticket?".into(),
+                    answer: "Join the support server, go to #support and press Open a ticket. A private thread opens for you and the team. You can also use /support inside any server.".into(),
                 },
                 FaqItem {
-                    question: "¿Puedo pedir un comando o una mejora?".into(),
-                    answer: "Claro. Usa el canal #suggestions del servidor de soporte o el botón Feedback dentro de /help. Leemos todas las ideas.".into(),
+                    question: "Can I request a command or an improvement?".into(),
+                    answer: "Of course. Use #suggestions in the support server or the Feedback button inside /help. We read every idea.".into(),
                 },
                 FaqItem {
-                    question: "¿Qué datos guarda el bot?".into(),
-                    answer: "Solo lo necesario para que las funciones persistentes funcionen: encuestas, recordatorios, tareas, notas y puntuaciones de juegos. No vende ni comparte datos con terceros.".into(),
+                    question: "What data does the bot store?".into(),
+                    answer: "Only what persistent features need: polls, reminders, to-dos, notes and game scores. It never sells or shares data with third parties.".into(),
                 },
             ],
             changelog_index: "06".into(),
-            changelog_label: "REGISTRO".into(),
-            changelog_meta: "ÚLTIMAS VERSIONES".into(),
-            changelog_title: "Cada versión deja *huella.*".into(),
-            changelog_desc: "Un repaso breve a lo que ha cambiado últimamente. El historial completo vive en GitHub.".into(),
+            changelog_label: "CHANGELOG".into(),
+            changelog_meta: "LATEST RELEASES".into(),
+            changelog_title: "Every release leaves a *mark.*".into(),
+            changelog_desc: "A quick look at what changed lately. Full history lives on GitHub.".into(),
             changelog: vec![
+                ChangelogItem {
+                    version: "v0.4.0".into(),
+                    date: "2026-12-30".into(),
+                    title: "Signal Deck redesign and Matador sign-in".into(),
+                    items: vec![
+                        "New Signal Deck website with custom illustrations, banners and a sharper dark identity.".into(),
+                        "English copy across the site and dashboard.".into(),
+                        "Sign in with Matador to see the bot's servers and your own servers from the dashboard.".into(),
+                        "Custom cursor fixed; it now follows the pointer reliably.".into(),
+                    ],
+                },
+                ChangelogItem {
+                    version: "v0.3.1".into(),
+                    date: "2026-12-29".into(),
+                    title: "Notice naming compatibility fix".into(),
+                    items: vec![
+                        "Renamed public notice identifiers so pages load behind strict network filters.".into(),
+                        "Legacy config keys still load cleanly.".into(),
+                    ],
+                },
                 ChangelogItem {
                     version: "v0.3.0".into(),
                     date: "2026-12-29".into(),
-                    title: "Web pública y dashboard configurable".into(),
+                    title: "Public website and configurable dashboard".into(),
                     items: vec![
-                        "Nueva web editorial en el puerto 28571 siguiendo la identidad Archivo Vivo.".into(),
-                        "Dashboard de administración con contraseña, sesiones y auditoría.".into(),
-                        "Todo configurable: textos, apariencia, colores, comandos, soporte, tickets, mantenimiento y contenido.".into(),
-                        "Los cambios del dashboard se aplican al bot y a la web en tiempo real.".into(),
+                        "New website on port 28571.".into(),
+                        "Admin dashboard with sessions and audit log.".into(),
+                        "Everything configurable: copy, colors, commands, support, tickets and maintenance.".into(),
                     ],
                 },
                 ChangelogItem {
                     version: "v0.2.0".into(),
                     date: "2026-12-29".into(),
-                    title: "Soporte, tickets y comandos más ricos".into(),
+                    title: "Support, tickets and richer commands".into(),
                     items: vec![
-                        "Comando /support y sistema de tickets privados en hilos.".into(),
-                        "Botón de soporte en todas las respuestas del bot.".into(),
-                        "Servidor de soporte ampliado con comunidad, información, roles y guías.".into(),
-                        "Cada categoría de comandos recibió más detalle, botones y opciones.".into(),
+                        "/support command and private ticket threads.".into(),
+                        "Support button on bot replies.".into(),
+                        "Expanded support server and command categories.".into(),
                     ],
                 },
                 ChangelogItem {
                     version: "v0.1.0".into(),
                     date: "2026-12-27".into(),
-                    title: "Primera versión pública".into(),
+                    title: "First public release".into(),
                     items: vec![
-                        "70 comandos en siete categorías.".into(),
-                        "Juegos con botones, imágenes generadas y consultas en vivo.".into(),
-                        "Persistencia SQLite y recordatorios programados.".into(),
+                        "70 commands in seven categories.".into(),
+                        "Interactive games, generated images and live lookups.".into(),
+                        "SQLite persistence and scheduled reminders.".into(),
                     ],
                 },
             ],
-            cta_kicker: "EL SIGUIENTE CAPÍTULO".into(),
-            cta_title: "Tu servidor merece *estar en orden.*".into(),
-            cta_text: "Añade All In One en menos de un minuto o entra al dashboard para ajustar cada detalle de su web y su comportamiento.".into(),
-            cta_primary_label: "AÑADIR ALL IN ONE".into(),
-            cta_secondary_label: "ABRIR EL DASHBOARD".into(),
+            cta_kicker: "THE NEXT CHAPTER".into(),
+            cta_title: "Your server deserves *to feel in order.*".into(),
+            cta_text: "Add All In One in under a minute, or open the dashboard to tune every detail of the site and the bot.".into(),
+            cta_primary_label: "ADD ALL IN ONE".into(),
+            cta_secondary_label: "OPEN DASHBOARD".into(),
         }
     }
 }
@@ -975,8 +1048,8 @@ impl Default for StatItem {
     fn default() -> Self {
         Self {
             key: "commands_available".into(),
-            label: "COMANDOS".into(),
-            note: "listos para usar".into(),
+            label: "COMMANDS".into(),
+            note: "ready to use".into(),
         }
     }
 }
@@ -1055,7 +1128,7 @@ impl Default for BotSettings {
             tickets_enabled: true,
             feedback_enabled: true,
             support_card_text: "Need help, found a bug or have an idea? Join the support server, open a ticket or browse the source code.".into(),
-            support_channels_text: "#support · #bug-reports · #suggestions · #novedades · #faq".into(),
+            support_channels_text: "#support · #bug-reports · #suggestions · #news · #faq".into(),
             ticket_prefix: "ticket-".into(),
             ticket_starter_text: "@{username} opened a support ticket. A member of Support Team will help you in the thread attached to this message.".into(),
             ticket_welcome: "Hi @{username}, thanks for reaching out! Describe your issue with as much detail as you can — the command you used, what you expected and what happened. A member of Support Team will be with you soon.".into(),
@@ -1280,6 +1353,30 @@ mod tests {
         assert!(!json.to_ascii_lowercase().contains("announce"));
         assert!(json.contains("\"notice_enabled\""));
         assert!(json.contains("\"notice_text\""));
+    }
+
+    #[test]
+    fn legacy_config_migrates_and_keeps_bot_and_commands() {
+        let legacy = r##"{"site":{"site_name":"Old Name","enabled":true},"appearance":{"gold":"#d9a441"},"content":{"announcement_enabled":true,"manifesto_title":"Viejo"},"commands":{"disabled":["ping"],"about":{"help":"Custom"}},"bot":{"support_server_id":"123","public_url":"https://example.com","support_channels_text":"#support · #announcements"}}"##;
+        let mut migrated =
+            SiteConfig::migrate_legacy(legacy).expect("legacy config should migrate");
+        assert_eq!(migrated.schema_version, SCHEMA_VERSION);
+        assert_eq!(migrated.site.site_name, "Old Name");
+        assert_eq!(migrated.site.hero_line_1, "ONE BOT.");
+        assert!(migrated.content.notice_enabled);
+        assert!(
+            migrated
+                .content
+                .manifesto_title
+                .contains("Everything was too much")
+        );
+        assert_eq!(migrated.bot.support_server_id, "123");
+        assert_eq!(migrated.bot.public_url, "https://example.com");
+        assert_eq!(migrated.bot.support_channels_text, "#support · #news");
+        assert_eq!(migrated.commands.disabled, vec!["ping".to_string()]);
+        assert!(migrated.validate().is_ok());
+        let current = serde_json::to_string(&SiteConfig::default()).unwrap();
+        assert!(SiteConfig::migrate_legacy(&current).is_none());
     }
 
     #[test]

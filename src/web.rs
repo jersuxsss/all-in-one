@@ -1,13 +1,15 @@
 use crate::bot::Bot;
 use crate::commands;
 use crate::siteconfig::SiteConfig;
-use axum::extract::{DefaultBodyLimit, Request, State};
+use axum::extract::{DefaultBodyLimit, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use serde::Deserialize;
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
@@ -27,7 +29,7 @@ const FONT_HAND: &[u8] = include_bytes!("../web/assets/fonts/la-belle-aurore.wof
 const FONT_BODY: &[u8] = include_bytes!("../web/assets/fonts/space-grotesk.woff2");
 const FONT_MONO: &[u8] = include_bytes!("../web/assets/fonts/jetbrains-mono.woff2");
 const LOGO_PNG: &[u8] = include_bytes!("../assets/logo.png");
-const FAVICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0806"/><text x="32" y="43" font-family="Georgia,serif" font-style="italic" font-size="38" text-anchor="middle" fill="#f3efdc">A</text><circle cx="49" cy="17" r="5" fill="#d9a441"/></svg>"##;
+const FAVICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#060b14"/><circle cx="32" cy="32" r="18" fill="none" stroke="#c6f36b" stroke-width="2" stroke-dasharray="3 6"/><path d="M23 41 L32 20 L41 41 M27 34 H37" fill="none" stroke="#c6f36b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="14" r="4" fill="#ff6b57"/></svg>"##;
 
 const SESSION_TTL_SECONDS: i64 = 7 * 86_400;
 const PASSWORD_ROUNDS: usize = 24_000;
@@ -40,12 +42,64 @@ struct WebState {
     bot: Arc<Bot>,
     sessions: Arc<RwLock<HashMap<String, Session>>>,
     throttle: Arc<RwLock<LoginThrottle>>,
+    matador_pending: Arc<RwLock<HashMap<String, MatadorPending>>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SessionRole {
+    Admin,
+    Viewer,
+}
+
+impl SessionRole {
+    fn as_str(self) -> &'static str {
+        match self {
+            SessionRole::Admin => "admin",
+            SessionRole::Viewer => "viewer",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
 struct Session {
     token: String,
     expires_at: i64,
+    role: SessionRole,
+    matador: Option<MatadorSession>,
+}
+
+#[derive(Debug, Clone)]
+struct MatadorSession {
+    id: String,
+    name: String,
+    username: String,
+    avatar: String,
+    email: String,
+    access_token: String,
+    refresh_token: String,
+    token_expires_at: i64,
+    servers: Vec<MatadorServer>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct MatadorServer {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    icon: String,
+    #[serde(default)]
+    owner: bool,
+    #[serde(default)]
+    permissions: String,
+}
+
+#[derive(Debug, Clone)]
+struct MatadorPending {
+    verifier: String,
+    redirect_uri: String,
+    created_at: i64,
 }
 
 #[derive(Default)]
@@ -73,6 +127,7 @@ pub async fn serve(bot: Arc<Bot>) {
         bot,
         sessions: Arc::new(RwLock::new(HashMap::new())),
         throttle: Arc::new(RwLock::new(LoginThrottle::default())),
+        matador_pending: Arc::new(RwLock::new(HashMap::new())),
     };
     let app = router(state);
     let addr = format!("{bind}:{port}");
@@ -111,6 +166,9 @@ fn router(state: WebState) -> Router {
         .route("/api/auth/login", axum::routing::post(login))
         .route("/api/auth/setup", axum::routing::post(setup))
         .route("/api/auth/logout", axum::routing::post(logout))
+        .route("/api/auth/matador/start", get(matador_start))
+        .route("/api/auth/matador/callback", get(matador_callback))
+        .route("/api/matador/servers", get(matador_servers))
         .route("/api/admin/overview", get(admin_overview))
         .route(
             "/api/admin/config",
@@ -285,6 +343,24 @@ fn parse_bearer(headers: &HeaderMap) -> Option<String> {
         .map(str::to_string)
 }
 
+fn parse_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|pair| {
+                let (key, value) = pair.trim().split_once('=')?;
+                (key == name)
+                    .then(|| value.trim().to_string())
+                    .filter(|value| !value.is_empty())
+            })
+        })
+}
+
+fn parse_session_token(headers: &HeaderMap) -> Option<String> {
+    parse_bearer(headers).or_else(|| parse_cookie(headers, "aio_session"))
+}
+
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     if left.len() != right.len() {
         return false;
@@ -363,7 +439,7 @@ async fn password_mode(state: &WebState) -> PasswordMode {
 }
 
 async fn optional_session(state: &WebState, headers: &HeaderMap) -> Option<Session> {
-    let token = parse_bearer(headers)?;
+    let token = parse_session_token(headers)?;
     let mut sessions = state.sessions.write().await;
     sessions.retain(|_, session| session.expires_at > now());
     sessions.get(&token).cloned()
@@ -375,13 +451,30 @@ async fn require_auth(state: &WebState, headers: &HeaderMap) -> Result<Session, 
         .ok_or_else(|| json_error(StatusCode::UNAUTHORIZED, "Authentication required"))
 }
 
-async fn create_session(state: &WebState) -> String {
+async fn require_admin(state: &WebState, headers: &HeaderMap) -> Result<Session, Response> {
+    let session = require_auth(state, headers).await?;
+    if session.role != SessionRole::Admin {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "Administrator access required. Sign in with a Matador account that manages this bot, or use the admin password.",
+        ));
+    }
+    Ok(session)
+}
+
+async fn create_session(
+    state: &WebState,
+    role: SessionRole,
+    matador: Option<MatadorSession>,
+) -> String {
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     state.sessions.write().await.insert(
         token.clone(),
         Session {
             token: token.clone(),
             expires_at: now() + SESSION_TTL_SECONDS,
+            role,
+            matador,
         },
     );
     token
@@ -431,7 +524,7 @@ fn command_rows(site: &SiteConfig, include_disabled: bool) -> Vec<Value> {
                 "category": spec.category.title(),
                 "category_key": format!("{:?}", spec.category).to_lowercase(),
                 "category_page": spec.category.page(),
-                "category_label": spec.category.label_es(),
+                "category_label": spec.category.label(),
                 "enabled": !site.command_disabled(spec.name),
                 "custom_about": custom,
             })
@@ -627,7 +720,20 @@ async fn auth_status(State(state): State<WebState>, headers: HeaderMap) -> Respo
         PasswordMode::Env(_) => (true, "env"),
         PasswordMode::Unset => (false, "unset"),
     };
-    let authenticated = optional_session(&state, &headers).await.is_some();
+    let session = optional_session(&state, &headers).await;
+    let authenticated = session.is_some();
+    let role = session
+        .as_ref()
+        .map(|session| session.role.as_str())
+        .unwrap_or("anonymous");
+    let matador = session
+        .as_ref()
+        .and_then(|session| session.matador.as_ref())
+        .map(matador_public);
+    let (matador_oauth, matador_redirect_uri) = match oauth_settings(&state).await {
+        Ok((_, _, redirect_uri)) => (true, Some(redirect_uri)),
+        Err(_) => (false, None),
+    };
     json_response(
         StatusCode::OK,
         json!({
@@ -635,8 +741,22 @@ async fn auth_status(State(state): State<WebState>, headers: HeaderMap) -> Respo
             "setup_required": !configured,
             "password_mode": password_mode,
             "authenticated": authenticated,
+            "role": role,
+            "matador": matador,
+            "matador_oauth": matador_oauth,
+            "matador_redirect_uri": matador_redirect_uri,
         }),
     )
+}
+
+fn matador_public(matador: &MatadorSession) -> Value {
+    json!({
+        "id": matador.id,
+        "name": matador.name,
+        "username": matador.username,
+        "avatar": matador.avatar,
+        "email": matador.email,
+    })
 }
 
 #[derive(Deserialize)]
@@ -680,8 +800,8 @@ async fn login(State(state): State<WebState>, Json(body): Json<PasswordBody>) ->
         return json_error(StatusCode::UNAUTHORIZED, "Incorrect password");
     }
     clear_login_failures(&state).await;
-    let token = create_session(&state).await;
-    audit(&state.bot, "login", "Dashboard login").await;
+    let token = create_session(&state, SessionRole::Admin, None).await;
+    audit(&state.bot, "login", "Dashboard password login").await;
     json_response(
         StatusCode::OK,
         json!({ "token": token, "expires_in": SESSION_TTL_SECONDS }),
@@ -703,7 +823,7 @@ async fn setup(State(state): State<WebState>, Json(body): Json<PasswordBody>) ->
         return internal_error("could not store admin password", err);
     }
     audit(&state.bot, "setup", "Initial dashboard password configured").await;
-    let token = create_session(&state).await;
+    let token = create_session(&state, SessionRole::Admin, None).await;
     json_response(
         StatusCode::OK,
         json!({ "token": token, "expires_in": SESSION_TTL_SECONDS }),
@@ -711,22 +831,620 @@ async fn setup(State(state): State<WebState>, Json(body): Json<PasswordBody>) ->
 }
 
 async fn logout(State(state): State<WebState>, headers: HeaderMap) -> Response {
-    if let Some(token) = parse_bearer(&headers) {
+    if let Some(token) = parse_session_token(&headers) {
         let removed = state.sessions.write().await.remove(&token);
         if removed.is_some() {
             audit(&state.bot, "logout", "Dashboard logout").await;
         }
     }
-    json_response(StatusCode::OK, json!({ "ok": true }))
+    let mut response = json_response(StatusCode::OK, json!({ "ok": true }));
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        HeaderValue::from_static("aio_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"),
+    );
+    response
+}
+
+// ---------- Matador OAuth ----------
+
+fn random_token(parts: usize) -> String {
+    let mut token = String::new();
+    for _ in 0..parts {
+        token.push_str(&Uuid::new_v4().simple().to_string());
+    }
+    token
+}
+
+fn pkce_challenge(verifier: &str) -> String {
+    let digest = Sha256::digest(verifier.as_bytes());
+    URL_SAFE_NO_PAD.encode(digest)
+}
+
+fn percent_encode(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.as_bytes() {
+        match *byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char)
+            }
+            other => out.push_str(&format!("%{other:02X}")),
+        }
+    }
+    out
+}
+
+async fn oauth_settings(state: &WebState) -> Result<(String, Option<String>, String), String> {
+    let client_id = state
+        .bot
+        .config
+        .app_id
+        .clone()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| state.bot.app_id.clone());
+    if client_id.trim().is_empty() {
+        return Err("Matador OAuth client id is not configured".to_string());
+    }
+    let redirect_uri = match &state.bot.config.redirect_uri {
+        Some(uri) if !uri.trim().is_empty() => uri.trim().to_string(),
+        _ => {
+            let public_url = state.bot.public_url().await;
+            let base = public_url.trim().trim_end_matches('/');
+            if base.is_empty() {
+                return Err("Public URL is not configured for Matador OAuth".to_string());
+            }
+            format!("{base}/api/auth/matador/callback")
+        }
+    };
+    Ok((
+        client_id,
+        state.bot.config.client_secret.clone(),
+        redirect_uri,
+    ))
+}
+
+fn dashboard_error_redirect(message: &str) -> Response {
+    Redirect::to(&format!(
+        "/dashboard?auth_error={}",
+        percent_encode(message)
+    ))
+    .into_response()
+}
+
+async fn matador_start(State(state): State<WebState>) -> Response {
+    let (client_id, _, redirect_uri) = match oauth_settings(&state).await {
+        Ok(settings) => settings,
+        Err(message) => return dashboard_error_redirect(&message),
+    };
+    let state_token = random_token(2);
+    let verifier = random_token(3);
+    let challenge = pkce_challenge(&verifier);
+    {
+        let mut pending = state.matador_pending.write().await;
+        let cutoff = now() - 600;
+        pending.retain(|_, entry| entry.created_at > cutoff);
+        pending.insert(
+            state_token.clone(),
+            MatadorPending {
+                verifier,
+                redirect_uri: redirect_uri.clone(),
+                created_at: now(),
+            },
+        );
+    }
+    let base = state.bot.config.base_url.trim_end_matches('/');
+    let Ok(mut url) = reqwest::Url::parse(&format!("{base}/authorize")) else {
+        return dashboard_error_redirect("Matador URL is invalid");
+    };
+    url.query_pairs_mut()
+        .append_pair("client_id", &client_id)
+        .append_pair("redirect_uri", &redirect_uri)
+        .append_pair("response_type", "code")
+        .append_pair("scope", "identify servers")
+        .append_pair("state", &state_token)
+        .append_pair("code_challenge", &challenge)
+        .append_pair("code_challenge_method", "S256");
+    Redirect::to(url.as_str()).into_response()
+}
+
+#[derive(Debug, Deserialize)]
+struct MatadorCallbackQuery {
+    #[serde(default)]
+    code: Option<String>,
+    #[serde(default)]
+    state: Option<String>,
+    #[serde(default)]
+    error: Option<String>,
+    #[serde(default)]
+    error_description: Option<String>,
+    #[serde(default)]
+    iss: Option<String>,
+}
+
+#[derive(Debug)]
+struct MatadorTokens {
+    access_token: String,
+    refresh_token: String,
+    expires_in: i64,
+}
+
+async fn matador_token_request(
+    state: &WebState,
+    form: &[(&str, String)],
+) -> Result<MatadorTokens, String> {
+    let base = state.bot.config.base_url.trim_end_matches('/');
+    let response = state
+        .bot
+        .http
+        .post(format!("{base}/api/v1/oauth/token"))
+        .header("Accept", "application/json")
+        .form(form)
+        .send()
+        .await
+        .map_err(|err| format!("Could not reach Matador OAuth: {err}"))?;
+    let status = response.status();
+    let text = response.text().await.unwrap_or_default();
+    let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    if !status.is_success() {
+        let message = value
+            .get("error_description")
+            .or_else(|| value.get("error"))
+            .and_then(Value::as_str)
+            .unwrap_or("Matador rejected the OAuth request");
+        return Err(message.to_string());
+    }
+    let access_token = value
+        .get("access_token")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| "Matador did not return an access token".to_string())?
+        .to_string();
+    let refresh_token = value
+        .get("refresh_token")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let expires_in = value
+        .get("expires_in")
+        .and_then(Value::as_i64)
+        .unwrap_or(3600)
+        .max(60);
+    Ok(MatadorTokens {
+        access_token,
+        refresh_token,
+        expires_in,
+    })
+}
+
+async fn matador_get_json(
+    state: &WebState,
+    path: &str,
+    access_token: &str,
+) -> Result<Value, String> {
+    let base = state.bot.config.base_url.trim_end_matches('/');
+    let response = state
+        .bot
+        .http
+        .get(format!("{base}{path}"))
+        .header("Accept", "application/json")
+        .header("Authorization", format!("Bearer {access_token}"))
+        .send()
+        .await
+        .map_err(|err| format!("Could not reach Matador: {err}"))?;
+    let status = response.status();
+    let text = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!(
+            "Matador returned HTTP {} for {path}",
+            status.as_u16()
+        ));
+    }
+    serde_json::from_str(&text).map_err(|err| format!("Invalid Matador response: {err}"))
+}
+
+fn value_string(value: &Value, keys: &[&str]) -> String {
+    for key in keys {
+        if let Some(text) = value.get(*key).and_then(Value::as_str) {
+            let text = text.trim();
+            if !text.is_empty() {
+                return text.to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+fn parse_matador_servers(value: &Value) -> Vec<MatadorServer> {
+    value
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|item| {
+            let obj = item.as_object()?;
+            let id = obj
+                .get("id")
+                .and_then(|value| match value {
+                    Value::String(text) => Some(text.trim().to_string()),
+                    Value::Number(number) => Some(number.to_string()),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            if id.is_empty() {
+                return None;
+            }
+            let permissions = match obj.get("permissions") {
+                Some(Value::String(text)) => text.clone(),
+                Some(Value::Number(number)) => number.to_string(),
+                _ => String::new(),
+            };
+            Some(MatadorServer {
+                id,
+                name: value_string(&item, &["name"]),
+                icon: value_string(&item, &["icon"]),
+                owner: obj.get("owner").and_then(Value::as_bool).unwrap_or(false),
+                permissions,
+            })
+        })
+        .collect()
+}
+
+fn has_admin_permissions(permissions: &str) -> bool {
+    let trimmed = permissions.trim();
+    if trimmed.eq_ignore_ascii_case("all") {
+        return true;
+    }
+    trimmed
+        .parse::<u64>()
+        .map(|bits| bits & 0x8 != 0)
+        .unwrap_or(false)
+}
+
+fn normalize_media(base_url: &str, value: &str) -> String {
+    let value = value.trim();
+    if value.is_empty() {
+        return String::new();
+    }
+    if value.starts_with("http://") || value.starts_with("https://") {
+        return value.to_string();
+    }
+    let base = base_url.trim_end_matches('/');
+    if value.starts_with('/') {
+        format!("{base}{value}")
+    } else {
+        format!("{base}/media/{value}")
+    }
+}
+
+async fn load_matador_admin_ids(state: &WebState) -> Vec<String> {
+    match state.bot.db.get_setting("matador_admin_ids").await {
+        Ok(Some(raw)) => serde_json::from_str::<Vec<String>>(&raw).unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+async fn remember_matador_admin(state: &WebState, user_id: &str) {
+    let mut ids = load_matador_admin_ids(state).await;
+    if ids.iter().any(|id| id == user_id) {
+        return;
+    }
+    ids.push(user_id.to_string());
+    if let Ok(raw) = serde_json::to_string(&ids)
+        && let Err(err) = state.bot.db.set_setting("matador_admin_ids", &raw).await
+    {
+        tracing::warn!("could not store matador admin ids: {err:#}");
+    }
+}
+
+async fn matador_is_admin(state: &WebState, user_id: &str, servers: &[MatadorServer]) -> bool {
+    if user_id.is_empty() {
+        return false;
+    }
+    let admin_ids = load_matador_admin_ids(state).await;
+    if admin_ids.iter().any(|id| id == user_id) {
+        return true;
+    }
+    let site = state.bot.site_config().await;
+    let support_id = site.bot.support_server_id.trim();
+    if !support_id.is_empty()
+        && servers.iter().any(|server| {
+            server.id == support_id && (server.owner || has_admin_permissions(&server.permissions))
+        })
+    {
+        remember_matador_admin(state, user_id).await;
+        return true;
+    }
+    if admin_ids.is_empty() {
+        let bot_servers = state.bot.servers.read().await;
+        let manages_bot_server = servers.iter().any(|server| {
+            bot_servers.contains_key(&server.id)
+                && (server.owner || has_admin_permissions(&server.permissions))
+        });
+        if manages_bot_server {
+            remember_matador_admin(state, user_id).await;
+            return true;
+        }
+    }
+    false
+}
+
+async fn refresh_matador_token(
+    state: &WebState,
+    matador: &mut MatadorSession,
+) -> Result<(), String> {
+    let (client_id, client_secret, _) = oauth_settings(state).await?;
+    if matador.refresh_token.is_empty() {
+        return Err("Matador session expired; sign in again".to_string());
+    }
+    let mut form: Vec<(&str, String)> = vec![
+        ("grant_type", "refresh_token".to_string()),
+        ("refresh_token", matador.refresh_token.clone()),
+        ("client_id", client_id),
+    ];
+    if let Some(secret) = client_secret {
+        form.push(("client_secret", secret));
+    }
+    let tokens = matador_token_request(state, &form).await?;
+    matador.access_token = tokens.access_token;
+    if !tokens.refresh_token.is_empty() {
+        matador.refresh_token = tokens.refresh_token;
+    }
+    matador.token_expires_at = now() + tokens.expires_in;
+    Ok(())
+}
+
+async fn matador_callback(
+    State(state): State<WebState>,
+    Query(query): Query<MatadorCallbackQuery>,
+) -> Response {
+    if let Some(error) = query.error.as_deref() {
+        let message = query
+            .error_description
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or(error);
+        return dashboard_error_redirect(&format!("Matador did not allow the sign-in: {message}"));
+    }
+    let Some(state_token) = query.state.as_deref().filter(|value| !value.is_empty()) else {
+        return dashboard_error_redirect("Missing OAuth state. Start the sign-in again.");
+    };
+    let pending = state.matador_pending.write().await.remove(state_token);
+    let Some(pending) = pending else {
+        return dashboard_error_redirect(
+            "This sign-in link expired or was already used. Start again.",
+        );
+    };
+    if pending.created_at + 600 < now() {
+        return dashboard_error_redirect("This sign-in link expired. Start again.");
+    }
+    let base = state.bot.config.base_url.trim_end_matches('/');
+    if let Some(issuer) = query.iss.as_deref().filter(|value| !value.is_empty())
+        && issuer.trim_end_matches('/') != base
+    {
+        return dashboard_error_redirect("This sign-in did not come from Matador.");
+    }
+    let Some(code) = query.code.as_deref().filter(|value| !value.is_empty()) else {
+        return dashboard_error_redirect("Matador did not return an authorization code.");
+    };
+    let (client_id, client_secret, _) = match oauth_settings(&state).await {
+        Ok(settings) => settings,
+        Err(message) => return dashboard_error_redirect(&message),
+    };
+    let mut form: Vec<(&str, String)> = vec![
+        ("grant_type", "authorization_code".to_string()),
+        ("code", code.to_string()),
+        ("redirect_uri", pending.redirect_uri.clone()),
+        ("client_id", client_id),
+        ("code_verifier", pending.verifier.clone()),
+    ];
+    if let Some(secret) = client_secret {
+        form.push(("client_secret", secret));
+    }
+    let tokens = match matador_token_request(&state, &form).await {
+        Ok(tokens) => tokens,
+        Err(message) => {
+            tracing::warn!("Matador token exchange failed: {message}");
+            return dashboard_error_redirect(&format!(
+                "Could not finish Matador sign-in: {message}"
+            ));
+        }
+    };
+    let me = match matador_get_json(&state, "/api/v1/oauth/me", &tokens.access_token).await {
+        Ok(value) => value,
+        Err(message) => {
+            tracing::warn!("Matador profile fetch failed: {message}");
+            return dashboard_error_redirect(&format!("Could not read Matador profile: {message}"));
+        }
+    };
+    let user_id = value_string(&me, &["id", "sub"]);
+    if user_id.is_empty() {
+        return dashboard_error_redirect("Matador profile did not include a user id.");
+    }
+    let username = value_string(&me, &["preferred_username", "name"]);
+    let display_name = value_string(&me, &["name", "preferred_username"]);
+    let servers =
+        match matador_get_json(&state, "/api/v1/oauth/servers", &tokens.access_token).await {
+            Ok(value) => parse_matador_servers(&value),
+            Err(message) => {
+                tracing::warn!("Matador servers fetch failed: {message}");
+                Vec::new()
+            }
+        };
+    let admin = matador_is_admin(&state, &user_id, &servers).await;
+    let role = if admin {
+        SessionRole::Admin
+    } else {
+        SessionRole::Viewer
+    };
+    let matador = MatadorSession {
+        id: user_id,
+        name: if display_name.is_empty() {
+            username.clone()
+        } else {
+            display_name
+        },
+        username,
+        avatar: value_string(&me, &["picture", "avatar"]),
+        email: value_string(&me, &["email"]),
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        token_expires_at: now() + tokens.expires_in,
+        servers,
+    };
+    let token = create_session(&state, role, Some(matador)).await;
+    audit(
+        &state.bot,
+        "matador_login",
+        &format!("Signed in with Matador (role: {})", role.as_str()),
+    )
+    .await;
+    let cookie = format!(
+        "aio_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SECONDS}"
+    );
+    let mut response = Redirect::to("/dashboard?auth=matador").into_response();
+    if let Ok(value) = HeaderValue::from_str(&cookie) {
+        response.headers_mut().insert(header::SET_COOKIE, value);
+    }
+    response
+}
+
+async fn matador_servers(State(state): State<WebState>, headers: HeaderMap) -> Response {
+    let session = match require_auth(&state, &headers).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
+    let bot = &state.bot;
+    let base = bot.config.base_url.trim_end_matches('/');
+    let invite_url = bot.invite_url();
+    let bot_servers: Vec<Value> = {
+        let servers = bot.servers.read().await;
+        let mut rows: Vec<Value> = servers
+            .values()
+            .map(|server| {
+                json!({
+                    "id": server.id,
+                    "name": server.name,
+                    "about": server.about,
+                    "icon": server.icon,
+                    "icon_url": normalize_media(base, &server.icon),
+                    "members": server.members.len(),
+                    "channels": server.channels.len(),
+                    "roles": server.roles.len(),
+                    "owner_id": server.owner_id,
+                })
+            })
+            .collect();
+        rows.sort_by(|a, b| {
+            let left = a.get("members").and_then(Value::as_u64).unwrap_or(0);
+            let right = b.get("members").and_then(Value::as_u64).unwrap_or(0);
+            right.cmp(&left)
+        });
+        rows
+    };
+    let bot_ids: HashSet<String> = bot_servers
+        .iter()
+        .filter_map(|row| row.get("id").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    let mut matador = session.matador.clone();
+    let mut refreshed = false;
+    if let Some(entry) = matador.as_mut()
+        && !entry.refresh_token.is_empty()
+        && entry.token_expires_at <= now() + 60
+    {
+        match refresh_matador_token(&state, entry).await {
+            Ok(()) => {
+                refreshed = true;
+                if let Some(stored) = state.sessions.write().await.get_mut(&session.token) {
+                    stored.matador = Some(entry.clone());
+                }
+            }
+            Err(err) => tracing::warn!("could not refresh Matador token: {err}"),
+        }
+    }
+    let mut user_servers: Vec<Value> = matador
+        .as_ref()
+        .map(|entry| {
+            entry
+                .servers
+                .iter()
+                .map(|server| {
+                    let is_admin = server.owner || has_admin_permissions(&server.permissions);
+                    let bot_present = bot_ids.contains(&server.id);
+                    let invite = if bot_present {
+                        Value::Null
+                    } else {
+                        json!(format!("{invite_url}&server_id={}", server.id))
+                    };
+                    json!({
+                        "id": server.id,
+                        "name": server.name,
+                        "icon": server.icon,
+                        "icon_url": normalize_media(base, &server.icon),
+                        "owner": server.owner,
+                        "permissions": server.permissions,
+                        "is_admin": is_admin,
+                        "bot_present": bot_present,
+                        "invite_url": invite,
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    user_servers.sort_by(|a, b| {
+        let left_bot = a
+            .get("bot_present")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let right_bot = b
+            .get("bot_present")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        right_bot.cmp(&left_bot).then_with(|| {
+            let left_admin = a.get("is_admin").and_then(Value::as_bool).unwrap_or(false);
+            let right_admin = b.get("is_admin").and_then(Value::as_bool).unwrap_or(false);
+            right_admin.cmp(&left_admin).then_with(|| {
+                let left_name = a.get("name").and_then(Value::as_str).unwrap_or("");
+                let right_name = b.get("name").and_then(Value::as_str).unwrap_or("");
+                left_name.cmp(right_name)
+            })
+        })
+    });
+    let shared_count = user_servers
+        .iter()
+        .filter(|row| {
+            row.get("bot_present")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+        })
+        .count();
+    let user_server_count = user_servers.len();
+    let (oauth_configured, _) = match oauth_settings(&state).await {
+        Ok((_, _, redirect)) => (true, Some(redirect)),
+        Err(_) => (false, None),
+    };
+    json_response(
+        StatusCode::OK,
+        json!({
+            "role": session.role.as_str(),
+            "matador": matador.as_ref().map(matador_public),
+            "oauth_configured": oauth_configured,
+            "refreshed": refreshed,
+            "bot_servers": bot_servers,
+            "user_servers": user_servers,
+            "shared_count": shared_count,
+            "user_server_count": user_server_count,
+        }),
+    )
 }
 
 // ---------- admin API ----------
 
 async fn admin_overview(State(state): State<WebState>, headers: HeaderMap) -> Response {
-    if let Err(response) = require_auth(&state, &headers).await {
-        return response;
-    }
+    let session = match require_auth(&state, &headers).await {
+        Ok(session) => session,
+        Err(response) => return response,
+    };
     let bot = &state.bot;
+    let base = bot.config.base_url.trim_end_matches('/');
     let site = bot.site_config().await;
     let stats = build_stats(bot, &site).await;
     let mut servers: Vec<Value> = {
@@ -737,6 +1455,9 @@ async fn admin_overview(State(state): State<WebState>, headers: HeaderMap) -> Re
                 json!({
                     "id": server.id,
                     "name": server.name,
+                    "about": server.about,
+                    "icon": server.icon,
+                    "icon_url": normalize_media(base, &server.icon),
                     "members": server.members.len(),
                     "channels": server.channels.len(),
                     "roles": server.roles.len(),
@@ -765,7 +1486,11 @@ async fn admin_overview(State(state): State<WebState>, headers: HeaderMap) -> Re
         sessions.retain(|_, session| session.expires_at > now());
         sessions.len()
     };
-    let audit_entries = bot.db.list_audit(8).await.unwrap_or_default();
+    let audit_entries = if session.role == SessionRole::Admin {
+        bot.db.list_audit(8).await.unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let me = bot.me().await.unwrap_or_default();
     let gateway = bot.gateway.read().await.clone();
     let support_url = bot.support_url().await;
@@ -794,6 +1519,8 @@ async fn admin_overview(State(state): State<WebState>, headers: HeaderMap) -> Re
                 },
             },
             "auth": {
+                "role": session.role.as_str(),
+                "matador": session.matador.as_ref().map(matador_public),
                 "password_mode": password_mode,
                 "sessions_active": sessions_active,
                 "session_ttl_seconds": SESSION_TTL_SECONDS,
@@ -804,7 +1531,7 @@ async fn admin_overview(State(state): State<WebState>, headers: HeaderMap) -> Re
 }
 
 async fn admin_get_config(State(state): State<WebState>, headers: HeaderMap) -> Response {
-    if let Err(response) = require_auth(&state, &headers).await {
+    if let Err(response) = require_admin(&state, &headers).await {
         return response;
     }
     let site = state.bot.site_config().await;
@@ -816,7 +1543,7 @@ async fn admin_get_config(State(state): State<WebState>, headers: HeaderMap) -> 
 }
 
 async fn admin_defaults(State(state): State<WebState>, headers: HeaderMap) -> Response {
-    if let Err(response) = require_auth(&state, &headers).await {
+    if let Err(response) = require_admin(&state, &headers).await {
         return response;
     }
     let mut response = Json(SiteConfig::default()).into_response();
@@ -831,7 +1558,7 @@ async fn admin_update_config(
     headers: HeaderMap,
     Json(mut config): Json<SiteConfig>,
 ) -> Response {
-    if let Err(response) = require_auth(&state, &headers).await {
+    if let Err(response) = require_admin(&state, &headers).await {
         return response;
     }
     if let Err(message) = config.validate() {
@@ -887,7 +1614,7 @@ async fn admin_update_config(
 }
 
 async fn admin_audit(State(state): State<WebState>, headers: HeaderMap) -> Response {
-    if let Err(response) = require_auth(&state, &headers).await {
+    if let Err(response) = require_admin(&state, &headers).await {
         return response;
     }
     match state.bot.db.list_audit(200).await {
@@ -907,7 +1634,7 @@ async fn admin_change_password(
     headers: HeaderMap,
     Json(body): Json<ChangePasswordBody>,
 ) -> Response {
-    let session = match require_auth(&state, &headers).await {
+    let session = match require_admin(&state, &headers).await {
         Ok(session) => session,
         Err(response) => return response,
     };
@@ -939,7 +1666,7 @@ async fn admin_change_password(
 }
 
 async fn admin_sync_commands(State(state): State<WebState>, headers: HeaderMap) -> Response {
-    if let Err(response) = require_auth(&state, &headers).await {
+    if let Err(response) = require_admin(&state, &headers).await {
         return response;
     }
     let site = state.bot.site_config().await;
@@ -993,5 +1720,54 @@ mod tests {
         assert!(constant_time_eq(b"abc", b"abc"));
         assert!(!constant_time_eq(b"abc", b"abd"));
         assert!(!constant_time_eq(b"abc", b"abcd"));
+    }
+
+    #[test]
+    fn pkce_challenge_matches_rfc_vector() {
+        let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+        assert_eq!(
+            pkce_challenge(verifier),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
+    }
+
+    #[test]
+    fn cookies_and_matador_permissions_parse() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("theme=dark; aio_session=abc123; other=1"),
+        );
+        assert_eq!(
+            parse_cookie(&headers, "aio_session").as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(parse_cookie(&headers, "missing"), None);
+        assert_eq!(parse_session_token(&headers).as_deref(), Some("abc123"));
+        assert!(has_admin_permissions("8"));
+        assert!(has_admin_permissions("all"));
+        assert!(!has_admin_permissions("4"));
+        assert!(!has_admin_permissions("nope"));
+        assert_eq!(
+            normalize_media("https://matador.chat", "media/abc"),
+            "https://matador.chat/media/media/abc"
+        );
+        assert_eq!(
+            normalize_media("https://matador.chat/", "/media/abc"),
+            "https://matador.chat/media/abc"
+        );
+        assert_eq!(
+            normalize_media("https://matador.chat", "https://cdn.example/a.png"),
+            "https://cdn.example/a.png"
+        );
+        let servers = parse_matador_servers(&json!([
+            { "id": "1", "name": "One", "icon": "/i.png", "owner": true, "permissions": "8" },
+            { "id": 2, "name": "Two", "permissions": 0 },
+            { "name": "No id" }
+        ]));
+        assert_eq!(servers.len(), 2);
+        assert_eq!(servers[0].permissions, "8");
+        assert_eq!(servers[1].id, "2");
+        assert_eq!(servers[1].permissions, "0");
     }
 }

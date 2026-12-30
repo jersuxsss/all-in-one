@@ -1,365 +1,523 @@
 <!DOCTYPE html>
-<html lang="es" class="no-js">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>All In One — Archivo vivo</title>
-  <meta name="description" content="All In One: el bot todo-en-uno para Matador. 71 comandos, juegos en vivo, herramientas, productividad, imágenes y soporte humano.">
-  <meta name="theme-color" content="#0b0806">
-  <meta property="og:title" content="All In One — Archivo vivo">
-  <meta property="og:description" content="Un solo bot, todo en orden. 71 comandos para Matador.">
+  <title>All In One — One bot. Everything.</title>
+  <meta name="description" content="All In One is the everything-bot for Matador: 71 commands, live games, reminders, generated images, lookups and human support, all in one place.">
+  <meta name="theme-color" content="#060b14">
+  <meta property="og:title" content="All In One — One bot. Everything.">
+  <meta property="og:description" content="71 commands, live games, generated images and human support for Matador.">
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/assets/fonts/academic-lvemc.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
 </head>
 <body class="is-loading">
-  <a class="skip-link" href="#main">Saltar al contenido</a>
-  <div class="grain" id="grain" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="grain" aria-hidden="true"></div>
+
   <div class="cursor" id="cursor" aria-hidden="true">
     <div class="cursor__dot"></div>
     <div class="cursor__ring"><span class="cursor__label" id="cursor-label"></span></div>
   </div>
 
   <div class="preloader" id="preloader" aria-hidden="true">
-    <div class="preloader__top">
-      <span class="mono" id="preloader-top-left">ALL IN ONE — ARCHIVO VIVO</span>
-      <span class="mono">MATADOR · 2026</span>
-    </div>
+    <div class="preloader__top mono"><span>ALL IN ONE</span><span>SIGNAL DECK · 2026</span></div>
     <div class="preloader__center">
-      <div class="preloader__word" id="preloader-word" aria-hidden="true">
-        <span>A</span><span>L</span><span>L</span><span class="preloader__space"></span><span>I</span><span>N</span><span class="preloader__space"></span><span class="serif">O</span><span>N</span><span>E</span>
+      <svg class="preloader__mark" viewBox="0 0 72 72" aria-hidden="true">
+        <circle cx="36" cy="36" r="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 7"/>
+        <circle cx="36" cy="36" r="17" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="36" cy="36" r="6" fill="currentColor"/>
+        <circle cx="58" cy="20" r="4" fill="currentColor"/>
+      </svg>
+      <div class="preloader__word" id="preloader-word">
+        <span>A</span><span>L</span><span>L</span><span class="preloader__space"></span><span>I</span><span>N</span><span class="preloader__space"></span><span>O</span><span>N</span><span>E</span>
       </div>
-      <div class="preloader__sub mono">TODO EN UNO</div>
+      <div class="preloader__sub mono">LOADING COMMAND DECK</div>
     </div>
-    <div class="preloader__bottom">
-      <span class="mono">CARGANDO EL ARCHIVO</span>
-      <span class="preloader__count mono" id="preloader-count">000</span>
-    </div>
+    <div class="preloader__bottom mono"><span id="preloader-count">000</span><span>ONE BOT · EVERYTHING</span></div>
     <div class="preloader__bar"><span id="preloader-bar"></span></div>
-  </div>
-
-  <header class="site-header" id="site-header">
-    <a class="brand" href="#inicio" aria-label="All In One — Inicio">
-      <span class="brand__mark" id="brand-mark">ALL IN ONE</span>
-      <span class="brand__sub mono" id="brand-sub">ARCHIVO VIVO</span>
-    </a>
-    <nav class="desktop-nav" aria-label="Navegación principal">
-      <a href="#manifiesto" data-nav="manifiesto">Manifiesto</a>
-      <a href="#comandos" data-nav="comandos">Comandos</a>
-      <a href="#funciones" data-nav="funciones">Funciones</a>
-      <a href="#soporte" data-nav="soporte">Soporte</a>
-      <a href="#guia" data-nav="guia">Guía</a>
-      <a href="#changelog" data-nav="changelog">Registro</a>
-      <a class="nav-ticket" href="/dashboard" data-cursor="link">Dashboard ↗</a>
-    </nav>
-    <div class="header-actions">
-      <a class="header-link mono" href="/dashboard" data-cursor="link">PANEL</a>
-      <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Abrir menú">
-        <span></span><span></span>
-      </button>
-    </div>
-  </header>
-
-  <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
-    <div class="mobile-menu__inner">
-      <p class="mono">NAVEGACIÓN</p>
-      <nav aria-label="Navegación móvil">
-        <a href="#manifiesto"><span class="mono">01</span> Manifiesto</a>
-        <a href="#comandos"><span class="mono">02</span> Comandos</a>
-        <a href="#funciones"><span class="mono">03</span> Funciones</a>
-        <a href="#soporte"><span class="mono">04</span> Soporte</a>
-        <a href="#guia"><span class="mono">05</span> Guía</a>
-        <a href="#changelog"><span class="mono">06</span> Registro</a>
-      </nav>
-      <a class="mobile-menu__cta" id="mobile-invite" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener"><span>AÑADIR AL SERVIDOR</span><i>↗</i></a>
-      <div class="mobile-menu__foot">
-        <a id="mobile-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener">GitHub ↗</a>
-        <a id="mobile-support" href="#soporte">Soporte ↗</a>
-        <a href="/dashboard">Dashboard ↗</a>
-      </div>
-    </div>
-  </div>
-
-  <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar"></span></div>
-
-  <div class="offline" id="offline" hidden>
-    <div class="offline__inner">
-      <span class="mono">ALL IN ONE · ARCHIVO VIVO</span>
-      <h1 id="offline-title">Archivo en pausa</h1>
-      <p id="offline-text">El sitio está tomando un respiro. Volvemos enseguida.</p>
-      <a class="btn btn--gold" href="/dashboard"><span>ABRIR DASHBOARD</span><i>↗</i></a>
-    </div>
   </div>
 
   <div class="notice" id="notice" hidden>
     <span class="notice__dot" aria-hidden="true"></span>
     <span id="notice-text"></span>
-    <a id="notice-link" href="#changelog"><span id="notice-link-label">VER MÁS</span> ↗</a>
+    <a id="notice-link" href="#changelog"><span id="notice-link-label">READ MORE</span> ↗</a>
+  </div>
+
+  <header class="site-header" id="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top" aria-label="All In One home">
+        <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+          <rect x="1" y="1" width="46" height="46" rx="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="24" cy="24" r="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 5"/>
+          <path d="M17 30 L24 15 L31 30 M20 25 H28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="38" cy="11" r="3" fill="var(--gold)"/>
+        </svg>
+        <span class="brand__text">
+          <strong id="brand-mark">ALL IN ONE</strong>
+          <small class="mono" id="brand-sub">SIGNAL DECK</small>
+        </span>
+      </a>
+      <nav class="desktop-nav" aria-label="Primary">
+        <a href="#why" data-nav="why">Why</a>
+        <a href="#commands" data-nav="commands">Commands</a>
+        <a href="#features" data-nav="features">Features</a>
+        <a href="#matador" data-nav="matador">Matador</a>
+        <a href="#support" data-nav="support">Support</a>
+        <a href="#guide" data-nav="guide">Guide</a>
+        <a href="#changelog" data-nav="changelog">Log</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-auth" href="/api/auth/matador/start" data-cursor="link">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V7l8 6 8-6v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45"/></svg>
+          <span>Sign in with Matador</span>
+        </a>
+        <a class="header-dash mono" href="/dashboard" data-cursor="link">Dashboard ↗</a>
+        <button class="menu-toggle mono" id="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu">Menu</button>
+      </div>
+    </div>
+    <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar"></span></div>
+  </header>
+
+  <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+    <nav aria-label="Mobile">
+      <a href="#why"><span class="mono">01</span> Why All In One</a>
+      <a href="#commands"><span class="mono">02</span> Commands</a>
+      <a href="#features"><span class="mono">03</span> Features</a>
+      <a href="#matador"><span class="mono">04</span> Matador sign-in</a>
+      <a href="#support"><span class="mono">05</span> Support</a>
+      <a href="#guide"><span class="mono">06</span> Guide</a>
+      <a href="#changelog"><span class="mono">07</span> Changelog</a>
+    </nav>
+    <div class="mobile-menu__actions">
+      <a class="btn btn--lime" href="/api/auth/matador/start"><span>Sign in with Matador</span><i>→</i></a>
+      <a class="btn btn--outline" href="/dashboard"><span>Open dashboard</span><i>↗</i></a>
+    </div>
   </div>
 
   <main id="main">
-    <!-- HERO -->
-    <section class="hero" id="inicio" data-section="inicio">
-      <canvas class="hero__fx" id="hero-fx" aria-hidden="true"></canvas>
-      <div class="hero__texture" aria-hidden="true"></div>
-      <div class="hero__vignette" aria-hidden="true"></div>
+    <section class="hero" id="top">
+      <div class="hero__glow hero__glow--a" aria-hidden="true"></div>
+      <div class="hero__glow hero__glow--b" aria-hidden="true"></div>
       <div class="hero__inner">
-        <div class="hero__meta mono">
-          <span id="hero-kicker">ARCHIVO VIVO · 2026</span>
-          <span>MATADOR · BOT · ALL IN ONE</span>
+        <div class="hero__copy">
+          <div class="hero__kicker mono">
+            <span class="pulse-dot" id="live-dot"></span>
+            <span id="hero-kicker">MATADOR BOT · 71 COMMANDS · OPEN SOURCE</span>
+          </div>
+          <h1 class="hero__title">
+            <span class="hero__line" id="hero-line-1">ONE BOT.</span>
+            <span class="hero__line hero__line--accent" id="hero-line-2">EVERYTHING.</span>
+          </h1>
+          <p class="hero__hand" id="hero-hand">one bot, zero clutter…</p>
+          <p class="hero__eyebrow mono" id="hero-eyebrow">TOOLS · GAMES · PRODUCTIVITY · SUPPORT</p>
+          <p class="hero__lede" id="hero-lede">All In One turns any Matador server into your favorite place to be: 71 commands, live games, reminders, generated images, live lookups and real human support.</p>
+          <div class="hero__actions">
+            <a class="btn btn--lime" id="hero-primary" href="#commands" data-cursor="link"><span>EXPLORE COMMANDS</span><i>→</i></a>
+            <a class="btn btn--outline" id="hero-secondary" href="#support" data-cursor="link"><span>OPEN SUPPORT</span><i>↗</i></a>
+            <a class="btn btn--coral" id="hero-invite" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener" data-cursor="link"><span>ADD TO MATADOR</span><i>+</i></a>
+          </div>
+          <div class="hero__live mono">
+            <span class="live-pill"><span class="live-dot"></span><span id="live-status">Connecting…</span></span>
+            <span id="hero-stats-line">71 COMMANDS · 7 CATEGORIES · HUMAN SUPPORT · OPEN SOURCE</span>
+          </div>
         </div>
+
         <div class="hero__stage">
-          <div class="hero__copy">
-            <h1 class="hero__title" aria-label="All In One">
-              <span class="hero__line hero__line--1"><span class="hero__word" id="hero-line-1" data-hero-word>ALL IN</span></span>
-              <span class="hero__line hero__line--2"><span class="hero__clip"><span class="hero__word hero__word--serif" id="hero-line-2" data-hero-word>ONE</span></span><span class="hero__dot" aria-hidden="true"></span><span class="hero__hand" id="hero-hand" aria-hidden="true">todo en un solo bot…</span></span>
-            </h1>
-            <div class="hero__intro">
-              <p class="hero__eyebrow mono" id="hero-eyebrow">HERRAMIENTAS · JUEGOS · PRODUCTIVIDAD · SOPORTE</p>
-              <p class="hero__lede" id="hero-lede">El bot que convierte cualquier servidor de Matador en tu lugar favorito: 71 comandos, juegos en vivo, recordatorios, imágenes y soporte humano.</p>
+          <div class="stage__frame">
+            <div class="stage__top mono"><span>DECK 01 / SIGNAL CORE</span><span id="hero-cover-caption">DECK 01 · 2026</span></div>
+            <svg class="hero-art" viewBox="0 0 560 520" role="img" aria-label="Orbital command core with floating command tiles">
+              <defs>
+                <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#c6f36b" stop-opacity=".75"/>
+                  <stop offset="42%" stop-color="#48e5d5" stop-opacity=".28"/>
+                  <stop offset="100%" stop-color="#060b14" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="coreGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#f1ffc4"/>
+                  <stop offset=".42" stop-color="#c6f36b"/>
+                  <stop offset="1" stop-color="#48e5d5"/>
+                </linearGradient>
+                <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#c6f36b"/>
+                  <stop offset=".55" stop-color="#48e5d5"/>
+                  <stop offset="1" stop-color="#ff6b57"/>
+                </linearGradient>
+                <pattern id="artGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M40 0H0V40" fill="none" stroke="rgba(242,244,239,.07)" stroke-width="1"/>
+                </pattern>
+                <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="16"/>
+                </filter>
+              </defs>
+              <rect width="560" height="520" rx="26" fill="#0b1322"/>
+              <rect width="560" height="520" rx="26" fill="url(#artGrid)"/>
+              <circle cx="280" cy="258" r="215" fill="url(#coreGlow)"/>
+              <circle cx="280" cy="258" r="150" fill="none" stroke="rgba(242,244,239,.08)"/>
+              <circle cx="280" cy="258" r="188" fill="none" stroke="rgba(242,244,239,.06)" stroke-dasharray="2 9"/>
+
+              <g class="art-orbit art-orbit--a">
+                <ellipse cx="280" cy="258" rx="218" ry="90" fill="none" stroke="#c6f36b" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="3 8"/>
+                <circle cx="498" cy="258" r="7" fill="#c6f36b"/>
+                <circle cx="498" cy="258" r="16" fill="none" stroke="#c6f36b" stroke-opacity=".35"/>
+              </g>
+              <g class="art-orbit art-orbit--b">
+                <ellipse cx="280" cy="258" rx="176" ry="176" fill="none" stroke="#48e5d5" stroke-opacity=".34" stroke-width="1.2"/>
+                <path d="M280 82 A176 176 0 0 1 434 344" fill="none" stroke="#48e5d5" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="434" cy="344" r="6" fill="#48e5d5"/>
+              </g>
+              <g class="art-orbit art-orbit--c">
+                <ellipse cx="280" cy="258" rx="238" ry="128" fill="none" stroke="#ff6b57" stroke-opacity=".36" stroke-width="1.2" transform="rotate(-24 280 258)"/>
+                <circle cx="498" cy="190" r="6" fill="#ff6b57"/>
+              </g>
+
+              <circle cx="280" cy="258" r="110" fill="#48e5d5" opacity=".14" filter="url(#softGlow)"/>
+              <circle cx="280" cy="258" r="86" fill="#060b14" stroke="url(#rimGrad)" stroke-width="2"/>
+              <circle cx="280" cy="258" r="66" fill="url(#coreGrad)"/>
+              <circle cx="280" cy="258" r="66" fill="none" stroke="#fff" stroke-opacity=".25"/>
+              <circle cx="280" cy="258" r="54" fill="none" stroke="#060b14" stroke-opacity=".18" stroke-dasharray="4 7"/>
+              <text x="280" y="270" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-weight="700" font-size="30" letter-spacing="-1" fill="#060b14">AIO</text>
+              <circle cx="280" cy="172" r="4" fill="#060b14"/>
+              <circle cx="346" cy="258" r="3" fill="#060b14" opacity=".6"/>
+
+              <g class="art-node art-node--1">
+                <rect x="46" y="112" width="112" height="54" rx="12" fill="#111c30" stroke="rgba(198,243,107,.45)"/>
+                <circle cx="66" cy="139" r="6" fill="#c6f36b"/>
+                <text x="82" y="135" font-family="'JetBrains Mono',monospace" font-size="11" fill="#f2f4ef">TOOLS</text>
+                <text x="82" y="150" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">24 modules</text>
+              </g>
+              <g class="art-node art-node--2">
+                <rect x="404" y="98" width="110" height="54" rx="12" fill="#111c30" stroke="rgba(72,229,213,.45)"/>
+                <circle cx="424" cy="125" r="6" fill="#48e5d5"/>
+                <text x="440" y="121" font-family="'JetBrains Mono',monospace" font-size="11" fill="#f2f4ef">GAMES</text>
+                <text x="440" y="136" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">live scores</text>
+              </g>
+              <g class="art-node art-node--3">
+                <rect x="382" y="348" width="124" height="54" rx="12" fill="#111c30" stroke="rgba(255,107,87,.45)"/>
+                <circle cx="402" cy="375" r="6" fill="#ff6b57"/>
+                <text x="418" y="371" font-family="'JetBrains Mono',monospace" font-size="11" fill="#f2f4ef">SUPPORT</text>
+                <text x="418" y="386" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">real people</text>
+              </g>
+              <g class="art-node art-node--4">
+                <rect x="54" y="354" width="124" height="54" rx="12" fill="#111c30" stroke="rgba(91,140,255,.45)"/>
+                <circle cx="74" cy="381" r="6" fill="#5b8cff"/>
+                <text x="90" y="377" font-family="'JetBrains Mono',monospace" font-size="11" fill="#f2f4ef">LOOKUPS</text>
+                <text x="90" y="392" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">live data</text>
+              </g>
+              <path d="M158 139 H200 M360 125 H404 M382 375 H346 M178 381 H210" stroke="rgba(242,244,239,.2)" stroke-dasharray="2 5" fill="none"/>
+              <circle cx="280" cy="476" r="3" fill="#c6f36b"/>
+              <circle cx="66" cy="58" r="2" fill="#48e5d5"/>
+              <circle cx="506" cy="462" r="2" fill="#ff6b57"/>
+            </svg>
+            <div class="stage__chip stage__chip--a mono"><span>/help</span><small>71 commands</small></div>
+            <div class="stage__chip stage__chip--b mono"><span>/trivia</span><small>live game</small></div>
+            <div class="stage__chip stage__chip--c mono"><span>/qr</span><small>instant art</small></div>
+            <div class="stage__badge" aria-hidden="true">
+              <svg viewBox="0 0 120 120">
+                <defs><path id="badge-circle" d="M60,60 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0"/></defs>
+                <text><textPath href="#badge-circle" id="hero-badge">ONE BOT · ALL IN ONE · MATADOR ·</textPath></text>
+              </svg>
+              <span id="hero-badge-core">AIO</span>
             </div>
-            <div class="hero__ctas">
-              <a href="#comandos" class="btn btn--solid" id="hero-primary" data-cursor="link"><span>EXPLORAR COMANDOS</span><i>↓</i></a>
-              <a href="#soporte" class="btn btn--ghost" id="hero-secondary" data-cursor="link"><span>ABRIR SOPORTE</span><i>↗</i></a>
-              <a class="btn btn--gold" id="hero-invite" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener" data-cursor="link"><span>AÑADIR AL SERVIDOR</span><i>↗</i></a>
-            </div>
-          </div>
-          <div class="hero__visual">
-            <figure class="hero__portrait" data-hero-portrait>
-              <div class="hero__portrait-frame">
-                <img src="/assets/logo.png" alt="All In One" fetchpriority="high">
-                <div class="hero__portrait-tint" aria-hidden="true"></div>
-              </div>
-              <figcaption class="hero__portrait-caption mono" id="hero-image-caption">ALL IN ONE · RETRATO OFICIAL</figcaption>
-              <div class="hero__badge" aria-hidden="true">
-                <svg viewBox="0 0 200 200">
-                  <defs><path id="badge-path" d="M 100,100 m -74,0 a 74,74 0 1,1 148,0 a 74,74 0 1,1 -148,0"/></defs>
-                  <text><textPath href="#badge-path" id="badge-text">TODO EN UNO · ALL IN ONE · MATADOR · </textPath></text>
-                </svg>
-                <span class="hero__badge-core" id="hero-badge-core">AIO</span>
-              </div>
-            </figure>
-            <figure class="hero__cover">
-              <div class="hero__cover-inner">
-                <span class="hero__cover-stamp mono">ARCHIVO VIVO</span>
-                <div class="hero__cover-title">TODO<br>EN UNO</div>
-                <ul class="hero__cover-list mono">
-                  <li><span>01</span> /help</li>
-                  <li><span>02</span> /trivia</li>
-                  <li><span>03</span> /poll</li>
-                  <li><span>04</span> /support</li>
-                </ul>
-                <span class="hero__cover-foot mono" id="hero-cover-caption">AIO · 2026</span>
-              </div>
-            </figure>
+            <div class="stage__caption mono"><span id="hero-image-caption">ALL IN ONE · SIGNAL CORE</span><span>SCROLL TO EXPLORE</span></div>
           </div>
         </div>
-        <div class="hero__bottom">
-          <div class="hero__scroll mono"><span id="hero-scroll-label">SCROLL</span><i></i></div>
-          <p class="hero__stats mono" id="hero-stats-line">71 COMANDOS · 7 CATEGORÍAS · SOPORTE HUMANO · CÓDIGO ABIERTO</p>
+      </div>
+      <a class="hero__scroll mono" href="#why"><span id="hero-scroll-label">SCROLL TO EXPLORE</span><i>↓</i></a>
+    </section>
+
+    <div class="ticker" id="hero-ticker" aria-hidden="true">
+      <div class="ticker__track" id="ticker-track"></div>
+    </div>
+
+    <section class="stats-section" aria-label="Live numbers">
+      <div class="stats-grid" id="stats-grid"></div>
+    </section>
+
+    <section class="section why" id="why" data-section="why">
+      <div class="section__head">
+        <div class="section__label mono"><span id="manifesto-index">01</span><span id="manifesto-label">WHY ALL IN ONE</span><span class="muted" id="manifesto-meta">ONE BOT → YOUR SERVER</span></div>
+        <h2 class="section__title" id="manifesto-title">Everything was too much. <em>So we made it one.</em></h2>
+      </div>
+      <div class="why__grid">
+        <div class="why__copy">
+          <p id="manifesto-body-1"></p>
+          <p id="manifesto-body-2"></p>
+          <blockquote class="why__quote">
+            <p id="manifesto-quote"></p>
+            <cite id="manifesto-author"></cite>
+          </blockquote>
+          <p class="why__hand" id="manifesto-hand"></p>
+          <div class="why__sig">
+            <strong id="manifesto-signature-title"></strong>
+            <span class="mono" id="manifesto-signature-note"></span>
+          </div>
         </div>
-        <div class="hero__ticker" id="hero-ticker" aria-hidden="true">
-          <div class="ticker__track" id="ticker-track"></div>
+        <div class="why__visual">
+          <svg class="wave-art" viewBox="0 0 460 360" role="img" aria-label="Signal waves and command modules">
+            <defs>
+              <linearGradient id="waveGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#c6f36b"/>
+                <stop offset=".55" stop-color="#48e5d5"/>
+                <stop offset="1" stop-color="#ff6b57"/>
+              </linearGradient>
+              <pattern id="waveGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+                <path d="M28 0H0V28" fill="none" stroke="rgba(242,244,239,.06)"/>
+              </pattern>
+            </defs>
+            <rect width="460" height="360" rx="22" fill="#0b1322"/>
+            <rect width="460" height="360" rx="22" fill="url(#waveGrid)"/>
+            <g class="wave-bars" fill="rgba(198,243,107,.22)">
+              <rect x="38" y="236" width="14" height="74" rx="4"/>
+              <rect x="62" y="206" width="14" height="104" rx="4"/>
+              <rect x="86" y="176" width="14" height="134" rx="4"/>
+              <rect x="110" y="214" width="14" height="96" rx="4"/>
+              <rect x="134" y="148" width="14" height="162" rx="4" fill="rgba(72,229,213,.28)"/>
+              <rect x="158" y="192" width="14" height="118" rx="4"/>
+              <rect x="182" y="120" width="14" height="190" rx="4" fill="rgba(198,243,107,.32)"/>
+              <rect x="206" y="164" width="14" height="146" rx="4"/>
+              <rect x="230" y="92" width="14" height="218" rx="4" fill="rgba(255,107,87,.32)"/>
+              <rect x="254" y="144" width="14" height="166" rx="4"/>
+              <rect x="278" y="118" width="14" height="192" rx="4" fill="rgba(72,229,213,.3)"/>
+              <rect x="302" y="176" width="14" height="134" rx="4"/>
+              <rect x="326" y="152" width="14" height="158" rx="4" fill="rgba(198,243,107,.3)"/>
+              <rect x="350" y="206" width="14" height="104" rx="4"/>
+              <rect x="374" y="182" width="14" height="128" rx="4" fill="rgba(91,140,255,.3)"/>
+              <rect x="398" y="228" width="14" height="82" rx="4"/>
+            </g>
+            <path class="wave-line" d="M26 280 C 84 230, 108 130, 166 176 S 246 92, 300 154 S 386 116, 436 176" fill="none" stroke="url(#waveGrad)" stroke-width="2.5" stroke-linecap="round"/>
+            <path class="wave-line wave-line--slow" d="M26 308 C 92 292, 134 250, 196 268 S 300 228, 360 256 S 410 246, 436 236" fill="none" stroke="rgba(242,244,239,.35)" stroke-width="1.2" stroke-dasharray="3 7"/>
+            <circle cx="166" cy="176" r="5" fill="#c6f36b"/>
+            <circle cx="300" cy="154" r="5" fill="#48e5d5"/>
+            <circle cx="436" cy="176" r="4" fill="#ff6b57"/>
+            <text x="38" y="42" font-family="'JetBrains Mono',monospace" font-size="10" fill="#8e9bb0">SIGNAL ACTIVITY / 24H</text>
+            <text x="38" y="62" font-family="'JetBrains Mono',monospace" font-size="9" fill="#c6f36b">ALL SYSTEMS NOMINAL</text>
+          </svg>
+          <div class="gallery-captions mono" id="gallery-captions"></div>
+        </div>
+      </div>
+      <div class="marquee" aria-hidden="true"><div class="marquee__track" id="marquee-track"></div></div>
+    </section>
+
+    <section class="section commands" id="commands" data-section="commands">
+      <div class="section__head">
+        <div class="section__label mono"><span id="commands-index">02</span><span id="commands-label">COMMANDS</span><span class="muted" id="commands-meta">71 COMMANDS · 7 CATEGORIES</span></div>
+        <h2 class="section__title" id="commands-title">The full arsenal. <em>No fine print.</em></h2>
+        <p class="section__desc" id="commands-desc">Search by name or filter by category. Click any card to copy the command and paste it in Matador.</p>
+      </div>
+      <div class="commands__toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="command-search" type="search" autocomplete="off" placeholder="Search commands, categories or descriptions…" aria-label="Search commands">
+        </label>
+        <div class="filters" id="command-filters" role="tablist" aria-label="Command categories"></div>
+      </div>
+      <div class="commands__meta mono"><span id="command-count">Loading…</span><span>Click a card to copy</span></div>
+      <div class="commands-grid" id="commands-grid"></div>
+      <div class="commands-empty mono" id="commands-empty" hidden></div>
+    </section>
+
+    <section class="section features" id="features" data-section="features">
+      <div class="section__head">
+        <div class="section__label mono"><span id="features-index">03</span><span id="features-label">FEATURES</span><span class="muted" id="features-meta">BUILT TO BE USED</span></div>
+        <h2 class="section__title" id="features-title">What happens when <em>everything</em> fits.</h2>
+        <p class="section__desc" id="features-desc">Every category is designed to solve something real without leaving Matador.</p>
+      </div>
+      <div class="features-grid" id="features-grid"></div>
+      <p class="features__hand" id="features-hand">made to last…</p>
+    </section>
+
+    <section class="section matador" id="matador" data-section="matador">
+      <div class="matador__panel">
+        <div class="matador__copy">
+          <span class="mono kicker">MATADOR SIGN-IN · LIVE SERVER VIEW</span>
+          <h2>See where <em>All In One</em> lives.</h2>
+          <p>Sign in with Matador to open the Command Deck with your Matador identity. You will see every server the bot is in, which of your own servers already have it, and a one-click invite for the ones that do not.</p>
+          <div class="matador__actions">
+            <a class="btn btn--lime" href="/api/auth/matador/start" data-cursor="link"><span>CONTINUE WITH MATADOR</span><i>→</i></a>
+            <a class="btn btn--outline" href="/dashboard" data-cursor="link"><span>OPEN DASHBOARD</span><i>↗</i></a>
+          </div>
+          <ul class="matador__points mono">
+            <li><span>01</span> OAuth 2.0 + PKCE</li>
+            <li><span>02</span> Scopes: identify + servers</li>
+            <li><span>03</span> No password shared with the bot</li>
+          </ul>
+        </div>
+        <div class="matador__art" aria-hidden="true">
+          <svg viewBox="0 0 560 420" role="img" aria-label="Network of Matador servers connected to All In One">
+            <defs>
+              <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#c6f36b" stop-opacity=".65"/>
+                <stop offset="55%" stop-color="#48e5d5" stop-opacity=".2"/>
+                <stop offset="100%" stop-color="#060b14" stop-opacity="0"/>
+              </radialGradient>
+              <pattern id="netGrid" width="34" height="34" patternUnits="userSpaceOnUse">
+                <path d="M34 0H0V34" fill="none" stroke="rgba(242,244,239,.06)"/>
+              </pattern>
+            </defs>
+            <rect width="560" height="420" rx="24" fill="#0b1322"/>
+            <rect width="560" height="420" rx="24" fill="url(#netGrid)"/>
+            <circle cx="280" cy="210" r="150" fill="url(#hubGlow)"/>
+            <g class="net-lines" fill="none" stroke-linecap="round">
+              <path d="M280 210 L118 110" stroke="rgba(198,243,107,.5)" stroke-width="1.4" stroke-dasharray="3 7"/>
+              <path d="M280 210 L444 96" stroke="rgba(72,229,213,.5)" stroke-width="1.4" stroke-dasharray="3 7"/>
+              <path d="M280 210 L456 310" stroke="rgba(255,107,87,.5)" stroke-width="1.4" stroke-dasharray="3 7"/>
+              <path d="M280 210 L104 318" stroke="rgba(91,140,255,.5)" stroke-width="1.4" stroke-dasharray="3 7"/>
+              <path d="M280 210 L280 66" stroke="rgba(242,244,239,.3)" stroke-width="1.2" stroke-dasharray="3 7"/>
+              <path d="M280 210 L280 366" stroke="rgba(242,244,239,.3)" stroke-width="1.2" stroke-dasharray="3 7"/>
+            </g>
+            <g class="net-pulse">
+              <circle cx="118" cy="110" r="3" fill="#c6f36b"/>
+              <circle cx="444" cy="96" r="3" fill="#48e5d5"/>
+              <circle cx="456" cy="310" r="3" fill="#ff6b57"/>
+              <circle cx="104" cy="318" r="3" fill="#5b8cff"/>
+            </g>
+            <circle cx="280" cy="210" r="68" fill="#060b14" stroke="url(#rimGrad)" stroke-width="2"/>
+            <circle cx="280" cy="210" r="48" fill="url(#coreGrad)"/>
+            <text x="280" y="220" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-weight="700" font-size="24" fill="#060b14">AIO</text>
+            <g class="net-server">
+              <rect x="46" y="76" width="118" height="64" rx="12" fill="#111c30" stroke="rgba(198,243,107,.4)"/>
+              <rect x="58" y="90" width="22" height="22" rx="6" fill="#c6f36b"/>
+              <text x="88" y="99" font-family="'JetBrains Mono',monospace" font-size="10" fill="#f2f4ef">SERVER</text>
+              <text x="88" y="113" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">bot active</text>
+            </g>
+            <g class="net-server">
+              <rect x="398" y="62" width="118" height="64" rx="12" fill="#111c30" stroke="rgba(72,229,213,.4)"/>
+              <rect x="410" y="76" width="22" height="22" rx="6" fill="#48e5d5"/>
+              <text x="440" y="85" font-family="'JetBrains Mono',monospace" font-size="10" fill="#f2f4ef">SERVER</text>
+              <text x="440" y="99" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">bot active</text>
+            </g>
+            <g class="net-server">
+              <rect x="400" y="280" width="118" height="64" rx="12" fill="#111c30" stroke="rgba(255,107,87,.4)"/>
+              <rect x="412" y="294" width="22" height="22" rx="6" fill="#ff6b57"/>
+              <text x="442" y="303" font-family="'JetBrains Mono',monospace" font-size="10" fill="#f2f4ef">YOURS</text>
+              <text x="442" y="317" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">invite ready</text>
+            </g>
+            <g class="net-server">
+              <rect x="42" y="286" width="118" height="64" rx="12" fill="#111c30" stroke="rgba(91,140,255,.4)"/>
+              <rect x="54" y="300" width="22" height="22" rx="6" fill="#5b8cff"/>
+              <text x="84" y="309" font-family="'JetBrains Mono',monospace" font-size="10" fill="#f2f4ef">YOURS</text>
+              <text x="84" y="323" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">shared</text>
+            </g>
+            <text x="280" y="44" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="9" fill="#8e9bb0">MATADOR / SERVER GRAPH</text>
+            <circle cx="506" cy="386" r="2" fill="#c6f36b"/>
+            <circle cx="56" cy="44" r="2" fill="#48e5d5"/>
+          </svg>
         </div>
       </div>
     </section>
 
-    <!-- MANIFIESTO -->
-    <section class="manifesto section section--light" id="manifiesto" data-section="manifiesto">
-      <div class="section__inner">
-        <div class="section-head">
-          <span class="section-index mono" id="manifesto-index">01</span>
-          <span class="section-label mono" id="manifesto-label">MANIFIESTO</span>
-          <span class="section-line"></span>
-          <span class="section-meta mono" id="manifesto-meta">TODO EN UNO → TU SERVIDOR</span>
-        </div>
-        <div class="manifesto__grid">
-          <div class="manifesto__lead">
-            <h2 class="manifesto__statement" id="manifesto-title" data-words>Todo era demasiado. <em>Por eso</em> lo volvimos uno.</h2>
-            <div class="manifesto__quote" data-reveal>
-              <p id="manifesto-quote">“Un solo bot, todas las herramientas.”</p>
-              <span class="mono" id="manifesto-author">— ALL IN ONE</span>
-            </div>
-          </div>
-          <div class="manifesto__copy">
-            <p id="manifesto-body-1" data-reveal>All In One nació de una idea simple: que un servidor de Matador no necesite diez bots distintos para estar vivo.</p>
-            <p id="manifesto-body-2" data-reveal>No es una colección de comandos sueltos: es un archivo vivo.</p>
-            <div class="manifesto__signature" data-reveal>
-              <img src="/assets/logo.png" alt="Sello de All In One" loading="lazy">
-              <div>
-                <span class="mono" id="manifesto-signature-title">ARCHIVO VIVO</span>
-                <p id="manifesto-signature-note">Actualizado en tiempo real desde el dashboard.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="manifesto__gallery" aria-label="All In One en imágenes">
-          <p class="manifesto__hand" id="manifesto-hand" aria-hidden="true">todo en un solo bot…</p>
-          <figure class="manifesto__photo manifesto__photo--portrait" data-reveal>
-            <img src="/assets/logo.png" alt="Logo de All In One" loading="lazy">
-            <figcaption class="mono" data-gallery-caption="0">ALL IN ONE · RETRATO OFICIAL</figcaption>
-          </figure>
-          <figure class="manifesto__photo manifesto__photo--poster" data-reveal>
-            <div class="plate plate--poster" aria-hidden="true">
-              <span class="mono">TODO</span>
-              <strong>EN<br>UNO</strong>
-              <em>71 comandos</em>
-            </div>
-            <figcaption class="mono" data-gallery-caption="1">ARCHIVO · TODO EN UNO</figcaption>
-          </figure>
-          <figure class="manifesto__photo manifesto__photo--index" data-reveal>
-            <div class="plate plate--index" aria-hidden="true">
-              <span class="mono">ÍNDICE</span>
-              <ol><li>/help</li><li>/poll</li><li>/trivia</li><li>/weather</li><li>/support</li></ol>
-            </div>
-            <figcaption class="mono" data-gallery-caption="2">71 COMANDOS · 7 CATEGORÍAS</figcaption>
-          </figure>
-          <figure class="manifesto__photo manifesto__photo--support" data-reveal>
-            <div class="plate plate--support" aria-hidden="true">
-              <span class="mono">SOPORTE</span>
-              <strong>PERSONAS<br>PRIMERO</strong>
-              <span class="plate__dot"></span>
-            </div>
-            <figcaption class="mono" data-gallery-caption="3">SOPORTE · PERSONAS PRIMERO</figcaption>
-          </figure>
-        </div>
-        <div class="stats-grid" id="stats-grid" aria-label="Cifras de All In One"></div>
-        <div class="genre-marquee" aria-hidden="true">
-          <div class="genre-marquee__track" id="marquee-track"></div>
-        </div>
+    <section class="section support" id="support" data-section="support">
+      <div class="section__head">
+        <div class="section__label mono"><span id="support-index">04</span><span id="support-label">SUPPORT</span><span class="muted" id="support-meta">PEOPLE, NOT FORMS</span></div>
+        <h2 class="section__title" id="support-title">When something breaks, <em>we show up.</em></h2>
+        <p class="section__desc" id="support-desc">A support server with clear channels, pinned guides and private tickets so nothing gets lost.</p>
       </div>
-    </section>
-
-    <!-- COMANDOS -->
-    <section class="commands section section--dark" id="comandos" data-section="comandos">
-      <div class="section__inner">
-        <div class="section-head section-head--dark">
-          <span class="section-index mono" id="commands-index">02</span>
-          <span class="section-label mono" id="commands-label">COMANDOS</span>
-          <span class="section-line"></span>
-          <span class="section-meta mono" id="commands-meta">71 COMANDOS · 7 CATEGORÍAS</span>
-        </div>
-        <div class="section-intro">
-          <h2 class="section-title" id="commands-title" data-words>El arsenal completo. <em>Sin letra pequeña.</em></h2>
-          <p class="section-desc" id="commands-desc" data-reveal>Busca por nombre o filtra por categoría. Pulsa cualquier tarjeta para copiar el comando y pégalo en Matador.</p>
-        </div>
-        <div class="commands__toolbar" data-reveal>
-          <label class="search">
-            <span class="mono">BUSCAR</span>
-            <input type="search" id="command-search" placeholder="Buscar comando, categoría o descripción…" autocomplete="off" spellcheck="false">
-          </label>
-          <div class="command-count mono" id="command-count">— comandos</div>
-        </div>
-        <div class="filters" id="command-filters" role="tablist" aria-label="Filtrar por categoría"></div>
-        <div class="top-commands" id="top-commands" hidden></div>
-        <div class="commands-grid" id="commands-grid"></div>
-        <p class="commands-empty mono" id="commands-empty" hidden>No hay comandos que coincidan con tu búsqueda.</p>
-      </div>
-    </section>
-
-    <!-- FUNCIONES -->
-    <section class="features section section--light" id="funciones" data-section="funciones">
-      <div class="section__inner">
-        <div class="section-head">
-          <span class="section-index mono" id="features-index">03</span>
-          <span class="section-label mono" id="features-label">FUNCIONES</span>
-          <span class="section-line"></span>
-          <span class="section-meta mono" id="features-meta">DISEÑADO PARA SER USADO</span>
-        </div>
-        <div class="section-intro">
-          <h2 class="section-title" id="features-title" data-words>Lo que pasa cuando <em>todo</em> encaja.</h2>
-          <p class="section-desc" id="features-desc" data-reveal>Cada categoría está pensada para resolver algo concreto sin que tengas que salir de Matador.</p>
-        </div>
-        <div class="features-grid" id="features-grid"></div>
-        <p class="features__hand" id="features-hand" aria-hidden="true">hecho para durar…</p>
-      </div>
-    </section>
-
-    <!-- SOPORTE -->
-    <section class="support section section--dark" id="soporte" data-section="soporte">
-      <div class="section__inner">
-        <div class="section-head section-head--dark">
-          <span class="section-index mono" id="support-index">04</span>
-          <span class="section-label mono" id="support-label">SOPORTE</span>
-          <span class="section-line"></span>
-          <span class="section-meta mono" id="support-meta">PERSONAS, NO FORMULARIOS</span>
-        </div>
-        <div class="section-intro">
-          <h2 class="section-title" id="support-title" data-words>Cuando algo falla, <em>aparecemos.</em></h2>
-          <p class="section-desc" id="support-desc" data-reveal>Un servidor de soporte con canales claros, guías fijadas y tickets privados para que nada se pierda.</p>
-        </div>
-        <div class="support__grid">
-          <div class="support__card" data-reveal>
-            <span class="support__kicker mono" id="support-server-label">SERVIDOR DE SOPORTE</span>
+      <div class="support__grid">
+        <div class="support__banner">
+          <svg class="beacon-art" viewBox="0 0 520 280" aria-hidden="true">
+            <defs>
+              <radialGradient id="beaconGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#ff6b57" stop-opacity=".65"/>
+                <stop offset="55%" stop-color="#ffd166" stop-opacity=".2"/>
+                <stop offset="100%" stop-color="#060b14" stop-opacity="0"/>
+              </radialGradient>
+              <pattern id="beaconGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                <path d="M32 0H0V32" fill="none" stroke="rgba(242,244,239,.06)"/>
+              </pattern>
+            </defs>
+            <rect width="520" height="280" rx="22" fill="#0b1322"/>
+            <rect width="520" height="280" rx="22" fill="url(#beaconGrid)"/>
+            <circle cx="260" cy="150" r="128" fill="url(#beaconGlow)"/>
+            <ellipse cx="260" cy="230" rx="104" ry="20" fill="#060b14" stroke="rgba(242,244,239,.12)"/>
+            <path d="M224 230 L238 150 H282 L296 230 Z" fill="#111c30" stroke="rgba(255,209,102,.55)" stroke-width="1.5"/>
+            <rect x="246" y="166" width="28" height="34" rx="8" fill="#ffd166"/>
+            <circle cx="260" cy="150" r="32" fill="none" stroke="#ff6b57" stroke-opacity=".5" stroke-dasharray="3 8"/>
+            <circle cx="260" cy="150" r="58" fill="none" stroke="#ff6b57" stroke-opacity=".28" stroke-dasharray="2 9"/>
+            <circle cx="260" cy="150" r="86" fill="none" stroke="#ff6b57" stroke-opacity=".14" stroke-dasharray="2 10"/>
+            <circle cx="260" cy="150" r="10" fill="#ffd166"/>
+            <path d="M260 40 V92 M260 208 V232" stroke="rgba(242,244,239,.2)" stroke-dasharray="2 7"/>
+            <circle cx="260" cy="40" r="3" fill="#ff6b57"/>
+            <text x="34" y="42" font-family="'JetBrains Mono',monospace" font-size="10" fill="#8e9bb0">SUPPORT BEACON / ONLINE</text>
+            <circle cx="488" cy="42" r="2" fill="#c6f36b"/>
+          </svg>
+          <div class="support__card">
+            <span class="mono kicker" id="support-server-label">SUPPORT SERVER</span>
             <h3 id="support-card-title">All In One Support</h3>
-            <p id="support-card-text">¿Necesitas ayuda, encontraste un bug o tienes una idea? Entra al servidor de soporte, abre un ticket o curiosea el código.</p>
+            <p id="support-card-text">Need help, found a bug or have an idea? Join the support server, open a ticket or browse the code.</p>
             <div class="support__actions">
-              <a class="btn btn--gold" id="support-cta" href="#" target="_blank" rel="noopener" data-cursor="link"><span>UNIRSE AL SOPORTE</span><i>↗</i></a>
-              <a class="btn btn--ghost" id="support-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener" data-cursor="link"><span>VER CÓDIGO EN GITHUB</span><i>↗</i></a>
+              <a class="btn btn--lime" id="support-cta" href="#" target="_blank" rel="noopener" data-cursor="link"><span id="support-cta-label">JOIN SUPPORT</span><i>↗</i></a>
+              <a class="btn btn--ghost" id="support-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener" data-cursor="link"><span id="support-github-label">VIEW SOURCE ON GITHUB</span><i>↗</i></a>
             </div>
-            <div class="support__status mono" id="tickets-status"><span></span> TICKETS ACTIVOS</div>
-          </div>
-          <div class="support__side">
-            <div class="support__ticket" data-reveal>
-              <span class="mono">TICKETS PRIVADOS</span>
-              <h3 id="support-ticket-title">¿Necesitas ayuda con algo concreto?</h3>
-              <p id="support-ticket-text">Desde #support puedes abrir un ticket privado. Se crea un hilo solo para ti y el equipo de soporte, con permisos a medida, para hablar con calma.</p>
-            </div>
-            <ol class="steps" id="support-steps"></ol>
           </div>
         </div>
-      </div>
-    </section>
-
-    <!-- GUÍA / FAQ -->
-    <section class="faq section section--light" id="guia" data-section="guia">
-      <div class="section__inner">
-        <div class="section-head">
-          <span class="section-index mono" id="faq-index">05</span>
-          <span class="section-label mono" id="faq-label">GUÍA</span>
-          <span class="section-line"></span>
-          <span class="section-meta mono" id="faq-meta">PREGUNTAS FRECUENTES</span>
-        </div>
-        <div class="section-intro">
-          <h2 class="section-title" id="faq-title" data-words>Todo lo que querías saber. <em>Y más.</em></h2>
-          <p class="section-desc" id="faq-desc" data-reveal>Las respuestas rápidas a las dudas más habituales antes de escribirnos.</p>
-        </div>
-        <div class="faq__layout">
-          <div class="faq-list" id="faq-list"></div>
-          <p class="faq__hand" id="faq-hand" aria-hidden="true">preguntas, respuestas…</p>
+        <div class="support__steps-wrap">
+          <div class="ticket-card">
+            <span class="mono kicker">PRIVATE TICKETS</span>
+            <h3 id="support-ticket-title">Need help with something specific?</h3>
+            <p id="support-ticket-text">From #support you can open a private ticket. A thread is created just for you and the support team, with custom permissions, to talk it through.</p>
+          </div>
+          <ol class="steps" id="support-steps"></ol>
         </div>
       </div>
     </section>
 
-    <!-- CHANGELOG -->
-    <section class="changelog section section--dark" id="changelog" data-section="changelog">
-      <div class="section__inner">
-        <div class="section-head section-head--dark">
-          <span class="section-index mono" id="changelog-index">06</span>
-          <span class="section-label mono" id="changelog-label">REGISTRO</span>
-          <span class="section-line"></span>
-          <span class="section-meta mono" id="changelog-meta">ÚLTIMAS VERSIONES</span>
+    <section class="section faq" id="guide" data-section="guide">
+      <div class="section__head">
+        <div class="section__label mono"><span id="faq-index">05</span><span id="faq-label">GUIDE</span><span class="muted" id="faq-meta">FREQUENTLY ASKED</span></div>
+        <h2 class="section__title" id="faq-title">Everything you wanted to know. <em>And then some.</em></h2>
+        <p class="section__desc" id="faq-desc">Quick answers to the usual questions before you write to us.</p>
+      </div>
+      <div class="faq-layout">
+        <div class="faq-aside">
+          <span class="mono kicker">QUICK ANSWERS</span>
+          <p class="faq-hand" id="faq-hand">questions, answers…</p>
+          <a class="btn btn--outline" href="#support" data-cursor="link"><span>ASK THE TEAM</span><i>↗</i></a>
         </div>
-        <div class="section-intro">
-          <h2 class="section-title" id="changelog-title" data-words>Cada versión deja <em>huella.</em></h2>
-          <p class="section-desc" id="changelog-desc" data-reveal>Un repaso breve a lo que ha cambiado últimamente. El historial completo vive en GitHub.</p>
-        </div>
-        <div class="changelog-list" id="changelog-list"></div>
+        <div class="faq-list" id="faq-list"></div>
       </div>
     </section>
 
-    <!-- CTA -->
-    <section class="cta section section--light" id="comunidad">
-      <div class="section__inner">
-        <div class="cta__inner" data-reveal>
-          <span class="mono" id="cta-kicker">EL SIGUIENTE CAPÍTULO</span>
-          <h2 id="cta-title">Tu servidor merece <em>estar en orden.</em></h2>
-          <p id="cta-text">Añade All In One en menos de un minuto o entra al dashboard para ajustar cada detalle de su web y su comportamiento.</p>
+    <section class="section changelog" id="changelog" data-section="changelog">
+      <div class="section__head">
+        <div class="section__label mono"><span id="changelog-index">06</span><span id="changelog-label">CHANGELOG</span><span class="muted" id="changelog-meta">LATEST RELEASES</span></div>
+        <h2 class="section__title" id="changelog-title">Every release leaves a <em>mark.</em></h2>
+        <p class="section__desc" id="changelog-desc">A quick look at what changed lately. Full history lives on GitHub.</p>
+      </div>
+      <div class="changelog-list" id="changelog-list"></div>
+    </section>
+
+    <section class="section cta" id="cta">
+      <div class="cta__panel">
+        <svg class="cta__art" viewBox="0 0 560 420" aria-hidden="true">
+          <defs>
+            <radialGradient id="ctaGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#ff6b57" stop-opacity=".5"/>
+              <stop offset="100%" stop-color="#ff6b57" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="420" cy="210" r="210" fill="url(#ctaGlow)"/>
+          <circle cx="420" cy="210" r="150" fill="none" stroke="rgba(6,11,20,.28)" stroke-width="1.5" stroke-dasharray="4 10"/>
+          <circle cx="420" cy="210" r="104" fill="none" stroke="rgba(6,11,20,.35)" stroke-width="2"/>
+          <circle cx="420" cy="210" r="58" fill="none" stroke="rgba(6,11,20,.45)" stroke-width="2"/>
+          <circle cx="420" cy="210" r="18" fill="#060b14"/>
+          <path d="M420 36 V84 M420 336 V384 M246 210 H294 M546 210 H594" stroke="rgba(6,11,20,.35)" stroke-width="1.5"/>
+          <circle cx="420" cy="36" r="5" fill="#060b14"/>
+          <circle cx="246" cy="210" r="5" fill="#060b14"/>
+          <circle cx="546" cy="210" r="5" fill="#060b14"/>
+          <text x="420" y="220" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-size="12" fill="#060b14" opacity=".7">AIO / 2026</text>
+        </svg>
+        <div class="cta__copy">
+          <span class="mono kicker" id="cta-kicker">THE NEXT CHAPTER</span>
+          <h2 id="cta-title">Your server deserves <em>to feel in order.</em></h2>
+          <p id="cta-text">Add All In One in under a minute, or open the dashboard to tune every detail of the site and the bot.</p>
           <div class="cta__actions">
-            <a class="btn btn--solid" id="cta-primary" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener" data-cursor="link"><span>AÑADIR ALL IN ONE</span><i>↗</i></a>
-            <a class="btn btn--ghost-dark" href="/dashboard" data-cursor="link"><span id="cta-secondary-label">ABRIR EL DASHBOARD</span><i>↗</i></a>
+            <a class="btn btn--ink" id="cta-primary" href="https://matador.chat/authorize?client_id=130667383365828608&amp;scope=bot+commands&amp;permissions=3665020" target="_blank" rel="noopener" data-cursor="link"><span id="cta-primary-label">ADD ALL IN ONE</span><i>→</i></a>
+            <a class="btn btn--outline-dark" href="/dashboard" data-cursor="link"><span id="cta-secondary-label">OPEN DASHBOARD</span><i>↗</i></a>
+            <a class="btn btn--ghost-dark" href="/api/auth/matador/start" data-cursor="link"><span>Sign in with Matador</span><i>→</i></a>
           </div>
         </div>
       </div>
@@ -367,28 +525,68 @@
   </main>
 
   <footer class="site-footer">
-    <div class="site-footer__inner">
-      <div class="site-footer__brand">
-        <span class="site-footer__mark" id="footer-mark">ALL IN ONE</span>
-        <span class="mono" id="footer-sub">ARCHIVO VIVO</span>
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <a class="brand" href="#top" aria-label="All In One home">
+          <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="1" y="1" width="46" height="46" rx="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="24" cy="24" r="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 5"/>
+            <path d="M17 30 L24 15 L31 30 M20 25 H28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="38" cy="11" r="3" fill="var(--gold)"/>
+          </svg>
+          <span class="brand__text"><strong id="footer-brand-mark">ALL IN ONE</strong><small class="mono" id="footer-brand-sub">SIGNAL DECK</small></span>
+        </a>
+        <p id="footer-note">All In One — one bot to give your Matador server everything it needs, without the noise.</p>
       </div>
-      <p class="site-footer__note" id="footer-note">All In One · un solo bot para que tu servidor de Matador tenga de todo.</p>
-      <div class="site-footer__links">
-        <a href="#comandos">Comandos</a>
-        <a href="#soporte">Soporte</a>
-        <a id="footer-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener">GitHub ↗</a>
-        <a href="/dashboard">Dashboard ↗</a>
-      </div>
-      <div class="site-footer__bottom mono">
-        <span id="footer-credit">Iker (jersuxs) · MIT</span>
-        <span>© <span id="footer-year">2026</span> ALL IN ONE</span>
+      <div class="footer__cols">
+        <div>
+          <span class="mono kicker">EXPLORE</span>
+          <a href="#why">Why All In One</a>
+          <a href="#commands">Commands</a>
+          <a href="#features">Features</a>
+          <a href="#matador">Matador sign-in</a>
+        </div>
+        <div>
+          <span class="mono kicker">CONNECT</span>
+          <a href="#support">Support server</a>
+          <a id="footer-github" href="https://github.com/jersuxsss/all-in-one" target="_blank" rel="noopener">GitHub ↗</a>
+          <a href="/dashboard">Dashboard ↗</a>
+          <a href="/api/auth/matador/start">Sign in with Matador</a>
+        </div>
+        <div>
+          <span class="mono kicker">STATUS</span>
+          <span class="footer__live"><span class="live-dot" id="footer-live-dot"></span><span id="footer-live-status">Connecting…</span></span>
+          <span class="mono" id="footer-stats-line">71 COMMANDS · 7 CATEGORIES</span>
+        </div>
       </div>
     </div>
-    <div class="site-footer__giant" aria-hidden="true" id="footer-giant">ALL IN ONE</div>
+    <div class="footer__bottom mono">
+      <span id="footer-credit">Iker (jersuxs) · MIT</span>
+      <span>ALL IN ONE · MATADOR BOT · <span id="footer-year">2026</span></span>
+    </div>
   </footer>
 
-  <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+  <div class="offline" id="offline" hidden>
+    <svg class="offline__mark" viewBox="0 0 72 72" aria-hidden="true">
+      <circle cx="36" cy="36" r="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 7"/>
+      <circle cx="36" cy="36" r="17" fill="none" stroke="currentColor" stroke-width="2"/>
+      <circle cx="36" cy="36" r="6" fill="currentColor"/>
+    </svg>
+    <span class="mono kicker">SIGNAL PAUSED</span>
+    <h1 id="offline-title">Deck offline</h1>
+    <p id="offline-text">The site is taking a short break. All In One is still available on Matador while we are back.</p>
+  </div>
 
-  <script src="/js/site.js" defer></script>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-tools" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h3M8 16h3M15 12v4M13 14h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-games" viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4l-1 4a2 2 0 0 1-3.4 1L14 15h-4l-2.6 2A2 2 0 0 1 4 16l-1-4a4 4 0 0 1 4-4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-productivity" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12.5l2.6 2.6L16.5 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-images" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8.5" cy="9.5" r="1.5" fill="currentColor"/><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-support" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 4l-3 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+  <script src="/js/site.js"></script>
 </body>
 </html>

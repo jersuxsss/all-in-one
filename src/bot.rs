@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::ctx::Ctx;
 use crate::db::Db;
 use crate::model::{BotInfo, Channel, Interaction, Member, Server, User};
-use crate::siteconfig::SiteConfig;
+use crate::siteconfig::{SCHEMA_VERSION, SiteConfig};
 use crate::store::Store;
 use crate::ui::{MessagePayload, error_card};
 use anyhow::Result;
@@ -78,19 +78,39 @@ impl Bot {
             site
         };
         let site = match db.get_setting("site_config").await {
-            Ok(Some(raw)) => match serde_json::from_str::<SiteConfig>(&raw) {
-                Ok(mut stored) => match stored.validate() {
-                    Ok(()) => stored,
+            Ok(Some(raw)) => {
+                let candidate = match serde_json::from_str::<SiteConfig>(&raw) {
+                    Ok(stored) if stored.schema_version >= SCHEMA_VERSION => Some(stored),
+                    Ok(_) => SiteConfig::migrate_legacy(&raw),
                     Err(err) => {
-                        tracing::warn!("stored site_config is invalid ({err}); using defaults");
+                        tracing::warn!(
+                            "could not parse stored site_config ({err}); trying legacy migration"
+                        );
+                        SiteConfig::migrate_legacy(&raw)
+                    }
+                };
+                match candidate {
+                    Some(mut stored) => match stored.validate() {
+                        Ok(()) => {
+                            if let Ok(serialized) = serde_json::to_string(&stored)
+                                && serialized != raw
+                                && let Err(err) = db.set_setting("site_config", &serialized).await
+                            {
+                                tracing::warn!("could not persist migrated site_config: {err:#}");
+                            }
+                            stored
+                        }
+                        Err(err) => {
+                            tracing::warn!("stored site_config is invalid ({err}); using defaults");
+                            env_defaults()
+                        }
+                    },
+                    None => {
+                        tracing::warn!("could not migrate stored site_config; using defaults");
                         env_defaults()
                     }
-                },
-                Err(err) => {
-                    tracing::warn!("could not parse stored site_config ({err}); using defaults");
-                    env_defaults()
                 }
-            },
+            }
             Ok(None) => env_defaults(),
             Err(err) => {
                 tracing::warn!("could not read site_config ({err:#}); using defaults");

@@ -112,18 +112,21 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
 
 ## Website and dashboard
 
-All In One ships with a public editorial website and a private, fully configurable dashboard served by the same binary on **port 28571** (production: [nl-ams01.altare.global:28571](http://nl-ams01.altare.global:28571)).
+All In One ships with an English-only public website and a private, fully configurable dashboard served by the same binary on **port 28571** (production: [nl-ams01.altare.global:28571](http://nl-ams01.altare.global:28571)).
 
-- **Public site** — `/` — an «Archivo Vivo» editorial page with hero, manifesto, live stats, searchable command archive, features, support, FAQ, changelog and call to action. Its colors, copy, sections, lists, announcement, ticker and links are all editable from the dashboard and update live without rebuilding.
-- **Dashboard** — `/dashboard` — protected by an admin password (first-run setup on `/dashboard`, stored as a salted hash in SQLite). Manage:
-  - **Overview**: live stats, servers, bot/gateway status, top commands and recent audit activity.
+- **Public site** — `/` — the dark «Signal Deck» design with custom inline SVG illustrations (orbital core, server graph, support beacon and CTA target), a working custom cursor, hero, live stats, searchable command deck, features, Matador sign-in section, support, FAQ, changelog and call to action. Its colors, copy, sections, lists, notice bar, ticker and links are all editable from the dashboard and update live without rebuilding.
+- **Dashboard** — `/dashboard` — sign in with **Matador OAuth2** (Authorization Code + PKCE) or with the admin password (first-run setup on `/dashboard`, stored as a salted hash in SQLite). Manage:
+  - **Overview**: live stats, bot/gateway status, top commands and recent audit activity.
+  - **Servers**: every server the bot can see, the servers your Matador account belongs to, which ones already have the bot and one-click invite links for the rest.
   - **Site**: identity, meta tags, hero, ticker, footer and offline screen.
   - **Commands**: enable/disable any of the 71 commands and override its description; saving syncs with Matador automatically.
   - **Support & tickets**: support button toggle, ticket system toggle, support server/channel/role IDs, invite, GitHub and public URLs, ticket copy and maintenance mode.
-  - **Content**: announcement, manifesto, stats cards, features, support steps, FAQ, changelog and CTA — with structured editors for every list.
+  - **Content**: notice bar, manifesto, stats cards, features, support steps, FAQ, changelog and CTA — with structured editors for every list.
   - **Appearance**: 12-color palette, grain, custom cursor, preloader, ticker and animations, with live preview.
   - **Security**: change password, inspect session state and sign out.
   - **Audit log**: every login, config change, sync and password change is recorded.
+- **Matador roles**: Matador users can view the overview and their servers. Admins — the support server owner/admin, an admin of a server the bot is in, the first Matador admin to claim access, or a password session — can edit configuration; other Matador accounts are read-only viewers.
+- **Matador OAuth setup**: register `<public_url>/api/auth/matador/callback` as an OAuth2 redirect URI in the Matador developer portal and set `MATADOR_CLIENT_SECRET` (and optionally `MATADOR_REDIRECT_URI`) in `.env`. The default callback is `http://nl-ams01.altare.global:28571/api/auth/matador/callback` on production.
 - **Live bot integration**: maintenance mode, disabled commands, command descriptions, support button, ticket toggles, ticket prefix/copy and support links all take effect without restarting the bot. Support invite URLs are refreshed when the support configuration changes.
 - **Local preview**: `cargo run -- --web-only` serves the website and dashboard without connecting the gateway or registering commands, using `data/` for its database. Set `DASHBOARD_PORT` to choose another port.
 
@@ -134,6 +137,9 @@ All In One ships with a public editorial website and a private, fully configurab
 | `DASHBOARD_PORT` | `28571` | TCP port for the website and dashboard. |
 | `DASHBOARD_BIND` | `0.0.0.0` | Bind address. Use `127.0.0.1` behind a reverse proxy. |
 | `DASHBOARD_PASSWORD` | — | Optional bootstrap admin password. If unset, configure it on the first visit to `/dashboard` (recommended). Once a password is saved from the dashboard, the stored hash takes precedence. |
+| `MATADOR_CLIENT_ID` | app id | OAuth2 client id used by Matador sign-in; falls back to the bot app id. |
+| `MATADOR_CLIENT_SECRET` | — | OAuth2 client secret for the token exchange; keep it private. |
+| `MATADOR_REDIRECT_URI` | `<public_url>/api/auth/matador/callback` | OAuth2 callback registered in the Matador developer portal. |
 
 ### Website and dashboard on port 28571
 
@@ -328,6 +334,8 @@ https://matador.chat/authorize?client_id=<your_app_id>&scope=bot+commands&permis
 | `MATADOR_TOKEN` | yes | Bot token (`mb_…`). Sent as `Authorization: Bot <token>`. |
 | `MATADOR_URL` | no | Base URL, defaults to `https://matador.chat`. |
 | `MATADOR_CLIENT_ID` | no | App id. If omitted, it is read from `GET /api/v1/bot`. |
+| `MATADOR_CLIENT_SECRET` | no | OAuth2 client secret used by dashboard Matador sign-in. |
+| `MATADOR_REDIRECT_URI` | no | OAuth2 callback URL; defaults to `<public_url>/api/auth/matador/callback`. |
 | `MATADOR_SHARD` | no | Shard spec for large bots, e.g. `0,4` (appended as `?shard=0,4`). |
 | `MATADOR_DATA_DIR` | no | Where `allinone.db` and debug logs live. Defaults to `data`. |
 | `MATADOR_DEBUG_EVENTS` | no | Set to `1` to append raw `INTERACTION` events to `data/events.jsonl`. |
@@ -629,7 +637,7 @@ Join the [All In One Support server](https://matador.chat/servers/invites/q3qVMx
 - **#support** — ask questions and get help with the bot.
 - **#bug-reports** — report reproducible issues with the command, expected result and what happened.
 - **#suggestions** — share ideas for new commands and features.
-- **#announcements** and **#changelog** — news, releases and status updates.
+- **#news** and **#changelog** — news, releases and status updates.
 - **#faq**, **#status** and **#rules** — quick answers, uptime notes and server rules.
 - **#general**, **#introductions**, **#showcase**, **#off-topic**, **#photos**, **#plans** and the **Hangout** voice channel — community chat.
 - Roles include **Support Team**, **Contributor**, **Bot Tester**, **Bug Hunter** and **Announcements**.
@@ -641,7 +649,7 @@ Please do not report security vulnerabilities in public issues. See [SECURITY.md
 - Never commit `.env`; it contains your bot token and client secret.
 - `data/` is runtime state and is git-ignored.
 - If a token is ever exposed, reset it in the Matador developer portal immediately.
-- The dashboard admin password is stored as a salted SHA-256 hash in SQLite; sessions are in-memory bearer tokens valid for 7 days. Use HTTPS (a reverse proxy) when exposing port 28571 publicly, and keep the dashboard password private.
+- The dashboard admin password is stored as a salted SHA-256 hash in SQLite; sessions are in-memory, delivered as an HttpOnly `aio_session` cookie (or a bearer token for API clients) and valid for 7 days. Matador OAuth tokens are exchanged server-side and never exposed to the browser. Use HTTPS (a reverse proxy) when exposing port 28571 publicly, and keep the dashboard password and OAuth client secret private.
 
 ## License
 

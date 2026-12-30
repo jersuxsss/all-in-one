@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="es" class="no-js">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>All In One — Dashboard</title>
+  <title>All In One — Command Deck</title>
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#0b0806">
+  <meta name="theme-color" content="#060b14">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="/assets/fonts/academic-lvemc.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/dashboard.css">
 </head>
 <body class="dash">
@@ -17,18 +18,36 @@
   <div class="auth" id="auth-screen">
     <div class="auth__brand">
       <div class="auth__top mono">
-        <span>ALL IN ONE · ARCHIVO VIVO</span>
-        <span>PANEL PRIVADO</span>
+        <span>ALL IN ONE · SIGNAL DECK</span>
+        <span>PRIVATE COMMAND DECK</span>
       </div>
       <div class="auth__center">
-        <span class="auth__kicker mono">DASHBOARD · PUERTO 28571</span>
-        <h1 class="auth__title">Panel de<br><em>control.</em></h1>
-        <p class="auth__hand">todo bajo control…</p>
-        <p class="auth__lede">Administra la web pública, los comandos, el soporte, los tickets y la apariencia de All In One desde un solo lugar. Cada cambio se guarda en el archivo vivo.</p>
+        <span class="auth__kicker mono">DASHBOARD · PORT 28571</span>
+        <h1 class="auth__title">Command<br><em>Deck.</em></h1>
+        <p class="auth__hand">everything in order…</p>
+        <p class="auth__lede">Run the public site, commands, support, tickets and appearance of All In One from one place. Sign in with Matador to see where the bot lives and which of your servers already have it.</p>
         <div class="auth__meta mono">
-          <span>01 · WEB Y CONTENIDO</span>
-          <span>02 · COMANDOS Y SOPORTE</span>
-          <span>03 · APARIENCIA Y SEGURIDAD</span>
+          <span>01 · MATADOR SERVERS</span>
+          <span>02 · SITE &amp; CONTENT</span>
+          <span>03 · COMMANDS &amp; SUPPORT</span>
+        </div>
+        <div class="auth__orbit" aria-hidden="true">
+          <svg viewBox="0 0 360 360">
+            <defs>
+              <radialGradient id="authGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#c6f36b" stop-opacity=".5"/>
+                <stop offset="100%" stop-color="#c6f36b" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="180" cy="180" r="160" fill="url(#authGlow)"/>
+            <circle cx="180" cy="180" r="118" fill="none" stroke="rgba(242,244,239,.16)" stroke-dasharray="3 9"/>
+            <circle cx="180" cy="180" r="82" fill="none" stroke="rgba(198,243,107,.5)"/>
+            <circle cx="180" cy="180" r="46" fill="none" stroke="rgba(72,229,213,.55)"/>
+            <circle cx="180" cy="180" r="16" fill="#c6f36b"/>
+            <circle cx="298" cy="180" r="6" fill="#c6f36b"/>
+            <circle cx="98" cy="180" r="5" fill="#48e5d5"/>
+            <circle cx="180" cy="62" r="5" fill="#ff6b57"/>
+          </svg>
         </div>
       </div>
       <div class="auth__giant" aria-hidden="true">AIO</div>
@@ -36,27 +55,33 @@
     <div class="auth__panel">
       <div class="auth__card">
         <div class="auth__card-top">
-          <span class="mono" id="auth-mode">COMPROBANDO ACCESO…</span>
-          <a href="/" class="mono">VOLVER AL SITIO ↗</a>
+          <span class="mono" id="auth-mode">CHECKING ACCESS…</span>
+          <a href="/" class="mono">BACK TO SITE ↗</a>
         </div>
-        <h2 id="auth-title">Entrar al dashboard</h2>
-        <p id="auth-sub" class="auth__sub">Introduce la contraseña de administración para continuar.</p>
+        <h2 id="auth-title">Sign in to Command Deck</h2>
+        <p id="auth-sub" class="auth__sub">Continue with Matador to see the bot servers and your own servers, or use the admin password.</p>
+        <a class="btn btn--matador auth__matador" id="matador-login-btn" href="/api/auth/matador/start">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V7l8 6 8-6v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45"/></svg>
+          <span>Continue with Matador</span><i>→</i>
+        </a>
+        <p class="auth__matador-note mono" id="matador-login-note">OAuth 2.0 + PKCE · scopes: identify + servers</p>
+        <div class="auth__divider mono" id="auth-divider"><span>OR USE ADMIN PASSWORD</span></div>
         <form id="auth-form" novalidate>
           <label class="field" id="field-password">
-            <span>CONTRASEÑA</span>
+            <span>PASSWORD</span>
             <div class="field__password">
-              <input type="password" id="auth-password" autocomplete="current-password" placeholder="Escribe tu contraseña" required>
-              <button type="button" class="field__eye mono" id="toggle-password" aria-label="Mostrar contraseña">VER</button>
+              <input type="password" id="auth-password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button type="button" class="field__eye mono" id="toggle-password" aria-label="Show password">SHOW</button>
             </div>
           </label>
           <label class="field" id="field-confirm" hidden>
-            <span>REPETIR CONTRASEÑA</span>
-            <input type="password" id="auth-confirm" autocomplete="new-password" placeholder="Repite la contraseña">
+            <span>REPEAT PASSWORD</span>
+            <input type="password" id="auth-confirm" autocomplete="new-password" placeholder="Repeat your password">
           </label>
           <div class="auth__error" id="auth-error" role="alert" hidden></div>
-          <button type="submit" class="btn btn--gold auth__submit" id="auth-submit"><span>ENTRAR</span><i>→</i></button>
+          <button type="submit" class="btn btn--gold auth__submit" id="auth-submit"><span>SIGN IN</span><i>→</i></button>
         </form>
-        <p class="auth__note mono" id="auth-note">Sesión privada · la contraseña se guarda cifrada con sal.</p>
+        <p class="auth__note mono" id="auth-note">Private session · the password is stored as a salted hash.</p>
       </div>
     </div>
   </div>
@@ -67,31 +92,39 @@
       <div class="sidebar__head">
         <a class="sidebar__brand" href="/">
           <span class="sidebar__mark">ALL IN ONE</span>
-          <span class="mono">ARCHIVO VIVO · DASHBOARD</span>
+          <span class="mono">SIGNAL DECK · DASHBOARD</span>
         </a>
-        <button type="button" class="sidebar__close mono" id="sidebar-close" aria-label="Cerrar menú">✕</button>
+        <button type="button" class="sidebar__close mono" id="sidebar-close" aria-label="Close menu">✕</button>
       </div>
-      <nav class="sidebar__nav" aria-label="Secciones del dashboard">
-        <button type="button" class="nav-item is-active" data-view-btn="overview"><span class="mono">01</span><span>Resumen</span></button>
-        <button type="button" class="nav-item" data-view-btn="site"><span class="mono">02</span><span>Sitio</span></button>
-        <button type="button" class="nav-item" data-view-btn="commands"><span class="mono">03</span><span>Comandos</span></button>
-        <button type="button" class="nav-item" data-view-btn="support"><span class="mono">04</span><span>Soporte y tickets</span></button>
-        <button type="button" class="nav-item" data-view-btn="content"><span class="mono">05</span><span>Contenido</span></button>
-        <button type="button" class="nav-item" data-view-btn="appearance"><span class="mono">06</span><span>Apariencia</span></button>
-        <button type="button" class="nav-item" data-view-btn="security"><span class="mono">07</span><span>Seguridad</span></button>
-        <button type="button" class="nav-item" data-view-btn="audit"><span class="mono">08</span><span>Auditoría</span></button>
+      <nav class="sidebar__nav" aria-label="Dashboard sections">
+        <button type="button" class="nav-item is-active" data-view-btn="overview"><span class="mono">01</span><span>Overview</span></button>
+        <button type="button" class="nav-item" data-view-btn="servers"><span class="mono">02</span><span>Servers</span></button>
+        <button type="button" class="nav-item" data-view-btn="site" data-admin-only><span class="mono">03</span><span>Site</span></button>
+        <button type="button" class="nav-item" data-view-btn="commands" data-admin-only><span class="mono">04</span><span>Commands</span></button>
+        <button type="button" class="nav-item" data-view-btn="support" data-admin-only><span class="mono">05</span><span>Support &amp; tickets</span></button>
+        <button type="button" class="nav-item" data-view-btn="content" data-admin-only><span class="mono">06</span><span>Content</span></button>
+        <button type="button" class="nav-item" data-view-btn="appearance" data-admin-only><span class="mono">07</span><span>Appearance</span></button>
+        <button type="button" class="nav-item" data-view-btn="security" data-admin-only><span class="mono">08</span><span>Security</span></button>
+        <button type="button" class="nav-item" data-view-btn="audit" data-admin-only><span class="mono">09</span><span>Audit</span></button>
       </nav>
       <div class="sidebar__foot">
+        <div class="sidebar__user" id="sidebar-user" hidden>
+          <span class="avatar" id="sidebar-avatar">M</span>
+          <div>
+            <strong id="sidebar-user-name">Matador user</strong>
+            <small class="mono" id="sidebar-user-role">Viewer</small>
+          </div>
+        </div>
         <div class="sidebar__status">
           <span class="dot" id="sidebar-dot"></span>
           <div>
             <span class="mono" id="sidebar-bot-name">ALL IN ONE</span>
-            <small id="sidebar-bot-status">Conectando…</small>
+            <small id="sidebar-bot-status">Connecting…</small>
           </div>
         </div>
         <div class="sidebar__links">
-          <a href="/" target="_blank" rel="noopener">Ver sitio ↗</a>
-          <button type="button" id="logout-btn">Cerrar sesión</button>
+          <a href="/" target="_blank" rel="noopener">View site ↗</a>
+          <button type="button" id="logout-btn">Sign out</button>
         </div>
       </div>
     </aside>
@@ -100,31 +133,40 @@
     <div class="dash-main">
       <header class="topbar">
         <div class="topbar__left">
-          <button type="button" class="topbar__menu mono" id="sidebar-open" aria-label="Abrir navegación">☰</button>
+          <button type="button" class="topbar__menu mono" id="sidebar-open" aria-label="Open navigation">☰</button>
           <div class="topbar__title">
-            <span class="mono">DASHBOARD / <span id="crumb">RESUMEN</span></span>
-            <h1 id="page-title">Resumen</h1>
+            <span class="mono">DASHBOARD / <span id="crumb">OVERVIEW</span></span>
+            <h1 id="page-title">Overview</h1>
           </div>
         </div>
         <div class="topbar__actions">
-          <span class="dirty-pill mono" id="dirty-pill" hidden>CAMBIOS SIN GUARDAR</span>
-          <button type="button" class="btn btn--outline-dark" id="refresh-btn"><span>ACTUALIZAR</span><i>↻</i></button>
-          <button type="button" class="btn btn--gold" id="save-btn" disabled><span>GUARDAR CAMBIOS</span><i>⌘S</i></button>
+          <span class="dirty-pill mono" id="dirty-pill" hidden>UNSAVED CHANGES</span>
+          <button type="button" class="btn btn--outline-dark" id="refresh-btn" data-admin-only><span>REFRESH</span><i>↻</i></button>
+          <button type="button" class="btn btn--gold" id="save-btn" data-admin-only disabled><span>SAVE CHANGES</span><i>⌘S</i></button>
         </div>
       </header>
 
       <main class="views" id="views">
         <!-- OVERVIEW -->
         <section class="view is-active" data-view="overview">
+          <div class="welcome-strip" id="welcome-strip" hidden>
+            <span class="avatar" id="welcome-avatar">M</span>
+            <div>
+              <span class="mono">SIGNED IN</span>
+              <strong id="welcome-name">Matador user</strong>
+              <small id="welcome-role">Viewer</small>
+            </div>
+            <a class="btn btn--outline-dark btn--sm" href="/api/auth/matador/start" id="welcome-reconnect" hidden><span>RECONNECT MATADOR</span><i>→</i></a>
+          </div>
           <div class="hero-strip">
             <div>
-              <span class="mono">RESUMEN EN VIVO</span>
-              <h2>Todo bajo control. <em>Y a la vista.</em></h2>
-              <p>Estado del bot, la web y el archivo vivo en tiempo real. Los datos se actualizan al pulsar «Actualizar» o después de guardar.</p>
+              <span class="mono">LIVE OVERVIEW</span>
+              <h2>Everything under control. <em>And in sight.</em></h2>
+              <p>Bot status, the website and the living archive in real time. Data refreshes when you press Refresh or after saving.</p>
             </div>
             <div class="hero-strip__actions">
-              <button type="button" class="btn btn--dark" id="overview-sync-btn"><span>SINCRONIZAR COMANDOS</span><i>↻</i></button>
-              <button type="button" class="btn btn--dark" id="overview-copy-invite"><span>COPIAR INVITACIÓN</span><i>⧉</i></button>
+              <button type="button" class="btn btn--dark" id="overview-sync-btn" data-admin-only><span>SYNC COMMANDS</span><i>↻</i></button>
+              <button type="button" class="btn btn--dark" id="overview-copy-invite"><span>COPY INVITE</span><i>⧉</i></button>
             </div>
           </div>
 
@@ -133,12 +175,12 @@
           <div class="grid-2">
             <article class="panel">
               <div class="panel__head">
-                <span class="mono">SERVIDORES VISIBLES</span>
+                <span class="mono">VISIBLE SERVERS</span>
                 <span class="mono muted" id="servers-count">—</span>
               </div>
               <div class="table-wrap">
                 <table class="table" id="servers-table">
-                  <thead><tr><th>Servidor</th><th>Miembros</th><th>Canales</th><th>Roles</th></tr></thead>
+                  <thead><tr><th>Server</th><th>Members</th><th>Channels</th><th>Roles</th></tr></thead>
                   <tbody></tbody>
                 </table>
               </div>
@@ -146,7 +188,7 @@
 
             <article class="panel">
               <div class="panel__head">
-                <span class="mono">BOT Y CONEXIÓN</span>
+                <span class="mono">BOT &amp; CONNECTION</span>
                 <span class="mono muted" id="bot-version">—</span>
               </div>
               <dl class="info-list" id="bot-info"></dl>
@@ -154,83 +196,116 @@
 
             <article class="panel">
               <div class="panel__head">
-                <span class="mono">COMANDOS MÁS USADOS</span>
+                <span class="mono">MOST USED COMMANDS</span>
               </div>
               <div class="top-list" id="top-commands-admin"></div>
             </article>
 
-            <article class="panel">
+            <article class="panel" data-admin-only>
               <div class="panel__head">
-                <span class="mono">ACTIVIDAD RECIENTE</span>
-                <button type="button" class="link-btn mono" data-goto="audit">VER TODO ↗</button>
+                <span class="mono">RECENT ACTIVITY</span>
+                <button type="button" class="link-btn mono" data-goto="audit">VIEW ALL ↗</button>
               </div>
               <div class="audit-mini" id="recent-audit"></div>
             </article>
           </div>
         </section>
 
+        <!-- SERVERS -->
+        <section class="view" data-view="servers">
+          <div class="view-head">
+            <div>
+              <span class="mono">02 · MATADOR SERVERS</span>
+              <h2>Where All In One lives.</h2>
+              <p>Every server the bot can see, plus the servers your Matador account belongs to. Sign in with Matador to compare them and invite the bot where it is missing.</p>
+            </div>
+            <div class="view-head__actions">
+              <button type="button" class="btn btn--outline-dark" id="servers-refresh"><span>REFRESH SERVERS</span><i>↻</i></button>
+              <a class="btn btn--dark" id="servers-login" href="/api/auth/matador/start" hidden><span>SIGN IN WITH MATADOR</span><i>→</i></a>
+            </div>
+          </div>
+          <div class="servers-summary" id="servers-summary"></div>
+          <div class="grid-2">
+            <article class="panel">
+              <div class="panel__head">
+                <span class="mono">BOT SERVERS</span>
+                <span class="mono muted" id="bot-servers-count">—</span>
+              </div>
+              <div class="server-cards" id="bot-servers-list"></div>
+            </article>
+            <article class="panel">
+              <div class="panel__head">
+                <span class="mono">YOUR MATADOR SERVERS</span>
+                <span class="mono muted" id="user-servers-count">—</span>
+              </div>
+              <div class="server-cards" id="user-servers-list"></div>
+            </article>
+          </div>
+        </section>
+
         <!-- SITE -->
+
         <section class="view" data-view="site">
           <div class="view-head">
             <div>
-              <span class="mono">02 · SITIO PÚBLICO</span>
-              <h2>La portada y sus palabras.</h2>
-              <p>Todo lo que se ve en la web pública: marca, hero, ticker, textos de secciones, pie y estado offline. Los cambios aparecen al guardar.</p>
+              <span class="mono">03 · PUBLIC SITE</span>
+              <h2>The front page and its words.</h2>
+              <p>Everything seen on the public site: brand, hero, ticker, section copy, footer and offline state. Changes appear on save.</p>
             </div>
             <div class="view-head__actions">
-              <button type="button" class="btn btn--outline-dark" data-reset-section="site"><span>RESTABLECER SITIO</span><i>↺</i></button>
-              <a class="btn btn--dark" href="/" target="_blank" rel="noopener"><span>VER SITIO</span><i>↗</i></a>
+              <button type="button" class="btn btn--outline-dark" data-reset-section="site"><span>RESET SITE</span><i>↺</i></button>
+              <a class="btn btn--dark" href="/" target="_blank" rel="noopener"><span>VIEW SITE</span><i>↗</i></a>
             </div>
           </div>
 
           <details class="d-card" open>
-            <summary><span class="d-card__num mono">A</span><span>Identidad y metadatos</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">A</span><span>Identity & metadata</span><i>+</i></summary>
             <div class="d-card__body">
-              <label class="switch-row"><input type="checkbox" data-bind="site.enabled"><span class="switch"></span><span><strong>Sitio público activo</strong><small>Si lo desactivas, la web muestra la pantalla de «Archivo en pausa».</small></span></label>
+              <label class="switch-row"><input type="checkbox" data-bind="site.enabled"><span class="switch"></span><span><strong>Public site enabled</strong><small>If disabled, the site shows the Deck offline screen.</small></span></label>
               <div class="d-grid">
-                <label class="field"><span>NOMBRE DEL SITIO</span><input type="text" data-bind="site.site_name" maxlength="80"></label>
-                <label class="field"><span>MARCA (CABECERA)</span><input type="text" data-bind="site.brand_mark" maxlength="60"></label>
-                <label class="field"><span>SUBTÍTULO DE MARCA</span><input type="text" data-bind="site.brand_sub" maxlength="80"></label>
-                <label class="field"><span>TÍTULO META / PESTAÑA</span><input type="text" data-bind="site.meta_title" maxlength="160"></label>
-                <label class="field field--full"><span>DESCRIPCIÓN META</span><textarea data-bind="site.meta_description" rows="2" maxlength="320"></textarea></label>
+                <label class="field"><span>SITE NAME</span><input type="text" data-bind="site.site_name" maxlength="80"></label>
+                <label class="field"><span>BRAND (HEADER)</span><input type="text" data-bind="site.brand_mark" maxlength="60"></label>
+                <label class="field"><span>BRAND SUBTITLE</span><input type="text" data-bind="site.brand_sub" maxlength="80"></label>
+                <label class="field"><span>META TITLE / TAB</span><input type="text" data-bind="site.meta_title" maxlength="160"></label>
+                <label class="field field--full"><span>META DESCRIPTION</span><textarea data-bind="site.meta_description" rows="2" maxlength="320"></textarea></label>
               </div>
             </div>
           </details>
 
           <details class="d-card" open>
-            <summary><span class="d-card__num mono">B</span><span>Hero principal</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">B</span><span>Hero</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>KICKER SUPERIOR</span><input type="text" data-bind="site.hero_kicker" maxlength="160"></label>
-                <label class="field"><span>LÍNEA GRANDE 1</span><input type="text" data-bind="site.hero_line_1" maxlength="40"></label>
-                <label class="field"><span>LÍNEA GRANDE 2 (DORADA)</span><input type="text" data-bind="site.hero_line_2" maxlength="40"></label>
-                <label class="field"><span>NOTA MANUSCRITA</span><input type="text" data-bind="site.hero_hand" maxlength="120"></label>
-                <label class="field field--full"><span>ANTETÍTULO</span><input type="text" data-bind="site.hero_eyebrow" maxlength="200"></label>
-                <label class="field field--full"><span>TEXTO PRINCIPAL</span><textarea data-bind="site.hero_lede" rows="3" maxlength="500"></textarea></label>
-                <label class="field"><span>BOTÓN PRIMARIO · TEXTO</span><input type="text" data-bind="site.hero_primary_label" maxlength="60"></label>
-                <label class="field"><span>BOTÓN PRIMARIO · ENLACE</span><input type="text" data-bind="site.hero_primary_href" maxlength="300" placeholder="#comandos"></label>
-                <label class="field"><span>BOTÓN SECUNDARIO · TEXTO</span><input type="text" data-bind="site.hero_secondary_label" maxlength="60"></label>
-                <label class="field"><span>BOTÓN SECUNDARIO · ENLACE</span><input type="text" data-bind="site.hero_secondary_href" maxlength="300" placeholder="#soporte"></label>
-                <label class="field"><span>BOTÓN INVITAR · TEXTO</span><input type="text" data-bind="site.hero_invite_label" maxlength="60"></label>
-                <label class="field"><span>TEXTO DEL SELLO CIRCULAR</span><input type="text" data-bind="site.hero_badge" maxlength="160"></label>
-                <label class="field"><span>CENTRO DEL SELLO</span><input type="text" data-bind="site.hero_badge_core" maxlength="8"></label>
-                <label class="field"><span>PIE DE FOTO DEL RETRATO</span><input type="text" data-bind="site.hero_image_caption" maxlength="120"></label>
-                <label class="field"><span>PIE DE LA PORTADA</span><input type="text" data-bind="site.hero_cover_caption" maxlength="120"></label>
-                <label class="field"><span>ETIQUETA SCROLL</span><input type="text" data-bind="site.hero_scroll_label" maxlength="40"></label>
-                <label class="field field--full"><span>LÍNEA DE CIFRAS DEL HERO</span><input type="text" data-bind="site.hero_stats_line" maxlength="320"></label>
+                <label class="field"><span>TOP KICKER</span><input type="text" data-bind="site.hero_kicker" maxlength="160"></label>
+                <label class="field"><span>HEADLINE LINE 1</span><input type="text" data-bind="site.hero_line_1" maxlength="40"></label>
+                <label class="field"><span>HEADLINE LINE 2 (ACCENT)</span><input type="text" data-bind="site.hero_line_2" maxlength="40"></label>
+                <label class="field"><span>ACCENT NOTE</span><input type="text" data-bind="site.hero_hand" maxlength="120"></label>
+                <label class="field field--full"><span>EYEBROW</span><input type="text" data-bind="site.hero_eyebrow" maxlength="200"></label>
+                <label class="field field--full"><span>MAIN COPY</span><textarea data-bind="site.hero_lede" rows="3" maxlength="500"></textarea></label>
+                <label class="field"><span>PRIMARY BUTTON · LABEL</span><input type="text" data-bind="site.hero_primary_label" maxlength="60"></label>
+                <label class="field"><span>PRIMARY BUTTON · LINK</span><input type="text" data-bind="site.hero_primary_href" maxlength="300" placeholder="#commands"></label>
+                <label class="field"><span>SECONDARY BUTTON · LABEL</span><input type="text" data-bind="site.hero_secondary_label" maxlength="60"></label>
+                <label class="field"><span>SECONDARY BUTTON · LINK</span><input type="text" data-bind="site.hero_secondary_href" maxlength="300" placeholder="#support"></label>
+                <label class="field"><span>INVITE BUTTON · LABEL</span><input type="text" data-bind="site.hero_invite_label" maxlength="60"></label>
+                <label class="field"><span>CIRCULAR BADGE TEXT</span><input type="text" data-bind="site.hero_badge" maxlength="160"></label>
+                <label class="field"><span>BADGE CENTER</span><input type="text" data-bind="site.hero_badge_core" maxlength="8"></label>
+                <label class="field"><span>HERO ART CAPTION</span><input type="text" data-bind="site.hero_image_caption" maxlength="120"></label>
+                <label class="field"><span>COVER CAPTION</span><input type="text" data-bind="site.hero_cover_caption" maxlength="120"></label>
+                <label class="field"><span>SCROLL LABEL</span><input type="text" data-bind="site.hero_scroll_label" maxlength="40"></label>
+                <label class="field field--full"><span>HERO STATS LINE</span><input type="text" data-bind="site.hero_stats_line" maxlength="320"></label>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">C</span><span>Ticker, pie y modo offline</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">C</span><span>Ticker, footer & offline</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field field--full"><span>TICKER (UNA FRASE POR LÍNEA)</span><textarea data-bind-list="site.ticker" rows="8" placeholder="71 COMANDOS&#10;HERRAMIENTAS&#10;JUEGOS EN VIVO"></textarea></label>
-                <label class="field field--full"><span>NOTA DEL PIE</span><textarea data-bind="site.footer_note" rows="2" maxlength="400"></textarea></label>
-                <label class="field"><span>CRÉDITO DEL PIE</span><input type="text" data-bind="site.footer_credit" maxlength="160"></label>
-                <label class="field"><span>TÍTULO OFFLINE</span><input type="text" data-bind="site.offline_title" maxlength="120"></label>
-                <label class="field field--full"><span>TEXTO OFFLINE</span><textarea data-bind="site.offline_text" rows="2" maxlength="500"></textarea></label>
+                <label class="field field--full"><span>TICKER (ONE PHRASE PER LINE)</span><textarea data-bind-list="site.ticker" rows="8" placeholder="71 COMMANDS&#10;TOOLS&#10;LIVE GAMES"></textarea></label>
+                <label class="field field--full"><span>FOOTER NOTE</span><textarea data-bind="site.footer_note" rows="2" maxlength="400"></textarea></label>
+                <label class="field"><span>FOOTER CREDIT</span><input type="text" data-bind="site.footer_credit" maxlength="160"></label>
+                <label class="field"><span>OFFLINE TITLE</span><input type="text" data-bind="site.offline_title" maxlength="120"></label>
+                <label class="field field--full"><span>OFFLINE TEXT</span><textarea data-bind="site.offline_text" rows="2" maxlength="500"></textarea></label>
               </div>
             </div>
           </details>
@@ -240,21 +315,21 @@
         <section class="view" data-view="commands">
           <div class="view-head">
             <div>
-              <span class="mono">03 · COMANDOS</span>
-              <h2>El arsenal, comando a comando.</h2>
-              <p>Activa o desactiva cualquier comando y reescribe su descripción. Al guardar se sincroniza automáticamente con Matador; también puedes forzar la sincronización.</p>
+              <span class="mono">04 · COMMANDS</span>
+              <h2>The arsenal, command by command.</h2>
+              <p>Enable or disable any command and rewrite its description. Saving syncs with Matador automatically; you can also force a sync.</p>
             </div>
             <div class="view-head__actions">
-              <button type="button" class="btn btn--outline-dark" id="commands-sync-btn"><span>SINCRONIZAR CON MATADOR</span><i>↻</i></button>
-              <button type="button" class="btn btn--outline-dark" data-reset-section="commands"><span>RESTABLECER</span><i>↺</i></button>
+              <button type="button" class="btn btn--outline-dark" id="commands-sync-btn"><span>SYNC WITH MATADOR</span><i>↻</i></button>
+              <button type="button" class="btn btn--outline-dark" data-reset-section="commands"><span>RESET</span><i>↺</i></button>
             </div>
           </div>
 
           <div class="commands-toolbar">
-            <label class="field field--search"><span>BUSCAR COMANDO</span><input type="search" id="cmd-search" placeholder="Nombre, categoría o descripción…" autocomplete="off"></label>
+            <label class="field field--search"><span>SEARCH COMMANDS</span><input type="search" id="cmd-search" placeholder="Name, category or description…" autocomplete="off"></label>
             <div class="commands-toolbar__actions">
-              <button type="button" class="btn btn--dark btn--sm" id="enable-all-commands"><span>ACTIVAR TODOS</span></button>
-              <button type="button" class="btn btn--dark btn--sm" id="disable-all-commands"><span>DESACTIVAR TODOS</span></button>
+              <button type="button" class="btn btn--dark btn--sm" id="enable-all-commands"><span>ENABLE ALL</span></button>
+              <button type="button" class="btn btn--dark btn--sm" id="disable-all-commands"><span>DESENABLE ALL</span></button>
             </div>
             <span class="mono muted" id="cmd-stats">—</span>
           </div>
@@ -265,59 +340,59 @@
         <section class="view" data-view="support">
           <div class="view-head">
             <div>
-              <span class="mono">04 · SOPORTE Y TICKETS</span>
-              <h2>Ayuda, tickets y modo mantenimiento.</h2>
-              <p>Controla el botón de soporte, los tickets privados, el servidor de soporte y el mensaje de mantenimiento. Los cambios se aplican al bot sin reiniciar.</p>
+              <span class="mono">05 · SUPPORT & TICKETS</span>
+              <h2>Help, tickets and maintenance mode.</h2>
+              <p>Control the support button, private tickets, the support server and the maintenance message. Changes apply to the bot without a restart.</p>
             </div>
             <div class="view-head__actions">
-              <button type="button" class="btn btn--outline-dark" data-reset-section="bot"><span>RESTABLECER SOPORTE</span><i>↺</i></button>
+              <button type="button" class="btn btn--outline-dark" data-reset-section="bot"><span>RESET SOPORTE</span><i>↺</i></button>
             </div>
           </div>
 
           <div class="support-links">
-            <div class="link-card"><span class="mono">URL DE SOPORTE ACTUAL</span><code id="support-url-readonly">—</code><button type="button" class="link-btn mono" id="copy-support-url">COPIAR ⧉</button></div>
-            <div class="link-card"><span class="mono">INVITACIÓN DEL BOT</span><code id="invite-url-readonly">—</code><button type="button" class="link-btn mono" id="copy-invite-url">COPIAR ⧉</button></div>
+            <div class="link-card"><span class="mono">CURRENT SUPPORT URL</span><code id="support-url-readonly">—</code><button type="button" class="link-btn mono" id="copy-support-url">COPY ⧉</button></div>
+            <div class="link-card"><span class="mono">BOT INVITE</span><code id="invite-url-readonly">—</code><button type="button" class="link-btn mono" id="copy-invite-url">COPY ⧉</button></div>
           </div>
 
           <details class="d-card" open>
-            <summary><span class="d-card__num mono">A</span><span>Interruptores</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">A</span><span>Switches</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="switch-grid">
-                <label class="switch-row"><input type="checkbox" data-bind="bot.support_button_enabled"><span class="switch"></span><span><strong>Botón 🆘 Support en cada respuesta</strong><small>Añade el botón de soporte a todas las respuestas del bot.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="bot.tickets_enabled"><span class="switch"></span><span><strong>Tickets privados activos</strong><small>Permite abrir hilos privados desde #support.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="bot.feedback_enabled"><span class="switch"></span><span><strong>Formulario de feedback</strong><small>Muestra el botón Feedback dentro de /help.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="bot.maintenance_mode"><span class="switch"></span><span><strong>Modo mantenimiento</strong><small>Bloquea los comandos con el mensaje configurado.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="bot.maintenance_allow_support"><span class="switch"></span><span><strong>Permitir soporte en mantenimiento</strong><small>Deja disponibles /support y los botones de ticket.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="bot.support_button_enabled"><span class="switch"></span><span><strong>🆘 Support button on every reply</strong><small>Adds the support button to every bot reply.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="bot.tickets_enabled"><span class="switch"></span><span><strong>Private tickets enabled</strong><small>Allows opening private threads from #support.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="bot.feedback_enabled"><span class="switch"></span><span><strong>Feedback form</strong><small>Shows the Feedback button inside /help.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="bot.maintenance_mode"><span class="switch"></span><span><strong>Maintenance mode</strong><small>Blocks commands with the configured message.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="bot.maintenance_allow_support"><span class="switch"></span><span><strong>Allow support during maintenance</strong><small>Keeps /support and ticket buttons available.</small></span></label>
               </div>
             </div>
           </details>
 
           <details class="d-card" open>
-            <summary><span class="d-card__num mono">B</span><span>Servidor, canales y enlaces</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">B</span><span>Server, channels & links</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>ID DEL SERVIDOR DE SOPORTE</span><input type="text" data-bind="bot.support_server_id" inputmode="numeric"></label>
-                <label class="field"><span>ID DEL CANAL #SUPPORT</span><input type="text" data-bind="bot.support_channel_id" inputmode="numeric"></label>
-                <label class="field"><span>ID DEL ROL SUPPORT TEAM</span><input type="text" data-bind="bot.support_role_id" inputmode="numeric"></label>
-                <label class="field"><span>INVITACIÓN FIJA (OPCIONAL)</span><input type="text" data-bind="bot.support_invite" placeholder="Vacío = el bot crea/renueva la invitación"></label>
-                <label class="field"><span>URL DE GITHUB</span><input type="text" data-bind="bot.github_url"></label>
-                <label class="field"><span>URL PÚBLICA DE LA WEB</span><input type="text" data-bind="bot.public_url"></label>
+                <label class="field"><span>SUPPORT SERVER ID</span><input type="text" data-bind="bot.support_server_id" inputmode="numeric"></label>
+                <label class="field"><span>#SUPPORT CHANNEL ID</span><input type="text" data-bind="bot.support_channel_id" inputmode="numeric"></label>
+                <label class="field"><span>SUPPORT TEAM ROLE ID</span><input type="text" data-bind="bot.support_role_id" inputmode="numeric"></label>
+                <label class="field"><span>FIXED INVITE (OPTIONAL)</span><input type="text" data-bind="bot.support_invite" placeholder="Empty = the bot creates/refreshes the invite"></label>
+                <label class="field"><span>GITHUB URL</span><input type="text" data-bind="bot.github_url"></label>
+                <label class="field"><span>PUBLIC SITE URL</span><input type="text" data-bind="bot.public_url"></label>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">C</span><span>Textos de soporte y tickets</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">C</span><span>Support & ticket copy</span><i>+</i></summary>
             <div class="d-card__body">
-              <p class="hint mono">VARIABLES DISPONIBLES EN TICKETS: {username} · {thread} · {prefix}</p>
+              <p class="hint mono">TICKET VARIABLES: {username} · {thread} · {prefix}</p>
               <div class="d-grid">
-                <label class="field field--full"><span>TEXTO DE LA TARJETA /SUPPORT</span><textarea data-bind="bot.support_card_text" rows="2"></textarea></label>
-                <label class="field field--full"><span>CANALES LISTADOS EN /SUPPORT</span><input type="text" data-bind="bot.support_channels_text"></label>
-                <label class="field"><span>PREFIJO DE HILOS DE TICKET</span><input type="text" data-bind="bot.ticket_prefix" maxlength="32" placeholder="ticket-"></label>
-                <label class="field"><span>MENSAJE DE MANTENIMIENTO</span><textarea data-bind="bot.maintenance_message" rows="2"></textarea></label>
-                <label class="field field--full"><span>TARJETA PÚBLICA AL ABRIR TICKET</span><textarea data-bind="bot.ticket_starter_text" rows="2"></textarea></label>
-                <label class="field field--full"><span>BIENVENIDA DENTRO DEL HILO</span><textarea data-bind="bot.ticket_welcome" rows="3"></textarea></label>
-                <label class="field field--full"><span>MENSAJE AL CERRAR TICKET</span><textarea data-bind="bot.ticket_closed_message" rows="2"></textarea></label>
+                <label class="field field--full"><span>/SUPPORT CARD TEXT</span><textarea data-bind="bot.support_card_text" rows="2"></textarea></label>
+                <label class="field field--full"><span>CHANNELS LISTED IN /SUPPORT</span><input type="text" data-bind="bot.support_channels_text"></label>
+                <label class="field"><span>TICKET THREAD PREFIX</span><input type="text" data-bind="bot.ticket_prefix" maxlength="32" placeholder="ticket-"></label>
+                <label class="field"><span>MAINTENANCE MESSAGE</span><textarea data-bind="bot.maintenance_message" rows="2"></textarea></label>
+                <label class="field field--full"><span>PUBLIC CARD WHEN OPENING A TICKET</span><textarea data-bind="bot.ticket_starter_text" rows="2"></textarea></label>
+                <label class="field field--full"><span>WELCOME INSIDE THE THREAD</span><textarea data-bind="bot.ticket_welcome" rows="3"></textarea></label>
+                <label class="field field--full"><span>MESSAGE WHEN CLOSING A TICKET</span><textarea data-bind="bot.ticket_closed_message" rows="2"></textarea></label>
               </div>
             </div>
           </details>
@@ -327,153 +402,153 @@
         <section class="view" data-view="content">
           <div class="view-head">
             <div>
-              <span class="mono">05 · CONTENIDO EDITORIAL</span>
-              <h2>El archivo, párrafo a párrafo.</h2>
-              <p>Secciones de la web: anuncio, manifiesto, cifras, comandos, funciones, soporte, guía, registro y llamada final. Usa <strong>*texto*</strong> para acentos manuscritos.</p>
+              <span class="mono">06 · EDITORIAL CONTENT</span>
+              <h2>The archive, paragraph by paragraph.</h2>
+              <p>Site sections: notice, manifesto, stats, commands, features, support, guide, changelog and final call to action. Use <strong>*text*</strong> for accent emphasis.</p>
             </div>
             <div class="view-head__actions">
-              <button type="button" class="btn btn--outline-dark" data-reset-section="content"><span>RESTABLECER CONTENIDO</span><i>↺</i></button>
+              <button type="button" class="btn btn--outline-dark" data-reset-section="content"><span>RESET CONTENIDO</span><i>↺</i></button>
             </div>
           </div>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">A</span><span>Anuncio superior</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">A</span><span>Top notice bar</span><i>+</i></summary>
             <div class="d-card__body">
-              <label class="switch-row"><input type="checkbox" data-bind="content.notice_enabled"><span class="switch"></span><span><strong>Mostrar barra de anuncio</strong><small>Aparece fija sobre la cabecera.</small></span></label>
+              <label class="switch-row"><input type="checkbox" data-bind="content.notice_enabled"><span class="switch"></span><span><strong>Show notice bar</strong><small>Stays fixed above the header.</small></span></label>
               <div class="d-grid">
-                <label class="field field--full"><span>TEXTO DEL ANUNCIO</span><textarea data-bind="content.notice_text" rows="2" maxlength="300"></textarea></label>
-                <label class="field"><span>TEXTO DEL ENLACE</span><input type="text" data-bind="content.notice_link_label" maxlength="60"></label>
-                <label class="field"><span>ENLACE</span><input type="text" data-bind="content.notice_link_href" maxlength="300"></label>
+                <label class="field field--full"><span>NOTICE TEXT</span><textarea data-bind="content.notice_text" rows="2" maxlength="300"></textarea></label>
+                <label class="field"><span>LINK LABEL</span><input type="text" data-bind="content.notice_link_label" maxlength="60"></label>
+                <label class="field"><span>LINK</span><input type="text" data-bind="content.notice_link_href" maxlength="300"></label>
               </div>
             </div>
           </details>
 
           <details class="d-card" open>
-            <summary><span class="d-card__num mono">B</span><span>01 · Manifiesto y cifras</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">B</span><span>01 · Manifesto & stats</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>ÍNDICE</span><input type="text" data-bind="content.manifesto_index" maxlength="8"></label>
-                <label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.manifesto_label" maxlength="60"></label>
+                <label class="field"><span>INDEX</span><input type="text" data-bind="content.manifesto_index" maxlength="8"></label>
+                <label class="field"><span>LABEL</span><input type="text" data-bind="content.manifesto_label" maxlength="60"></label>
                 <label class="field"><span>META</span><input type="text" data-bind="content.manifesto_meta" maxlength="100"></label>
-                <label class="field field--full"><span>TITULAR (ADMITE *ÉNFASIS*)</span><textarea data-bind="content.manifesto_title" rows="2" maxlength="240"></textarea></label>
-                <label class="field field--full"><span>CITA</span><input type="text" data-bind="content.manifesto_quote" maxlength="240"></label>
-                <label class="field"><span>AUTOR DE LA CITA</span><input type="text" data-bind="content.manifesto_author" maxlength="100"></label>
-                <label class="field"><span>NOTA MANUSCRITA</span><input type="text" data-bind="content.manifesto_hand" maxlength="120"></label>
-                <label class="field field--full"><span>PÁRRAFO 1</span><textarea data-bind="content.manifesto_body_1" rows="4"></textarea></label>
-                <label class="field field--full"><span>PÁRRAFO 2</span><textarea data-bind="content.manifesto_body_2" rows="4"></textarea></label>
-                <label class="field"><span>TÍTULO DE FIRMA</span><input type="text" data-bind="content.manifesto_signature_title" maxlength="100"></label>
-                <label class="field"><span>NOTA DE FIRMA</span><input type="text" data-bind="content.manifesto_signature_note" maxlength="240"></label>
-                <label class="field field--full"><span>PIES DE GALERÍA (4 LÍNEAS)</span><textarea data-bind-list="content.gallery_captions" rows="4"></textarea></label>
-                <label class="field field--full"><span>MARQUESINA DE CATEGORÍAS (UNA POR LÍNEA)</span><textarea data-bind-list="content.manifesto_marquee" rows="6"></textarea></label>
+                <label class="field field--full"><span>HEADLINE (SUPPORTS *EMPHASIS*)</span><textarea data-bind="content.manifesto_title" rows="2" maxlength="240"></textarea></label>
+                <label class="field field--full"><span>QUOTE</span><input type="text" data-bind="content.manifesto_quote" maxlength="240"></label>
+                <label class="field"><span>AUTOR DE LA QUOTE</span><input type="text" data-bind="content.manifesto_author" maxlength="100"></label>
+                <label class="field"><span>ACCENT NOTE</span><input type="text" data-bind="content.manifesto_hand" maxlength="120"></label>
+                <label class="field field--full"><span>PARAGRAPH 1</span><textarea data-bind="content.manifesto_body_1" rows="4"></textarea></label>
+                <label class="field field--full"><span>PARAGRAPH 2</span><textarea data-bind="content.manifesto_body_2" rows="4"></textarea></label>
+                <label class="field"><span>SIGNATURE TITLE</span><input type="text" data-bind="content.manifesto_signature_title" maxlength="100"></label>
+                <label class="field"><span>SIGNATURE NOTE</span><input type="text" data-bind="content.manifesto_signature_note" maxlength="240"></label>
+                <label class="field field--full"><span>GALLERY CAPTIONS (4 LINES)</span><textarea data-bind-list="content.gallery_captions" rows="4"></textarea></label>
+                <label class="field field--full"><span>CATEGORY MARQUEE (ONE PER LINE)</span><textarea data-bind-list="content.manifesto_marquee" rows="6"></textarea></label>
               </div>
               <div class="editor" data-editor="stats">
-                <div class="editor__head"><span class="mono">TARJETAS DE CIFRAS</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="stats"><span>AÑADIR CIFRA</span><i>+</i></button></div>
+                <div class="editor__head"><span class="mono">STAT CARDS</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="stats"><span>ADD STAT</span><i>+</i></button></div>
                 <div class="editor__list" id="editor-stats"></div>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">C</span><span>02 · Comandos</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">C</span><span>02 · Commands</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>ÍNDICE</span><input type="text" data-bind="content.commands_index" maxlength="8"></label>
-                <label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.commands_label" maxlength="60"></label>
+                <label class="field"><span>INDEX</span><input type="text" data-bind="content.commands_index" maxlength="8"></label>
+                <label class="field"><span>LABEL</span><input type="text" data-bind="content.commands_label" maxlength="60"></label>
                 <label class="field"><span>META</span><input type="text" data-bind="content.commands_meta" maxlength="100"></label>
-                <label class="field field--full"><span>TITULAR</span><textarea data-bind="content.commands_title" rows="2" maxlength="240"></textarea></label>
-                <label class="field field--full"><span>DESCRIPCIÓN</span><textarea data-bind="content.commands_desc" rows="2"></textarea></label>
-                <label class="field"><span>PLACEHOLDER DEL BUSCADOR</span><input type="text" data-bind="content.commands_placeholder" maxlength="80"></label>
-                <label class="field"><span>TEXTO SIN RESULTADOS</span><input type="text" data-bind="content.commands_empty" maxlength="160"></label>
+                <label class="field field--full"><span>HEADLINE</span><textarea data-bind="content.commands_title" rows="2" maxlength="240"></textarea></label>
+                <label class="field field--full"><span>DESCRIPTION</span><textarea data-bind="content.commands_desc" rows="2"></textarea></label>
+                <label class="field"><span>SEARCH PLACEHOLDER</span><input type="text" data-bind="content.commands_placeholder" maxlength="80"></label>
+                <label class="field"><span>EMPTY RESULT TEXT</span><input type="text" data-bind="content.commands_empty" maxlength="160"></label>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">D</span><span>03 · Funciones</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">D</span><span>03 · Features</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>ÍNDICE</span><input type="text" data-bind="content.features_index" maxlength="8"></label>
-                <label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.features_label" maxlength="60"></label>
+                <label class="field"><span>INDEX</span><input type="text" data-bind="content.features_index" maxlength="8"></label>
+                <label class="field"><span>LABEL</span><input type="text" data-bind="content.features_label" maxlength="60"></label>
                 <label class="field"><span>META</span><input type="text" data-bind="content.features_meta" maxlength="100"></label>
-                <label class="field"><span>NOTA MANUSCRITA</span><input type="text" data-bind="content.features_hand" maxlength="120"></label>
-                <label class="field field--full"><span>TITULAR</span><textarea data-bind="content.features_title" rows="2" maxlength="240"></textarea></label>
-                <label class="field field--full"><span>DESCRIPCIÓN</span><textarea data-bind="content.features_desc" rows="2"></textarea></label>
+                <label class="field"><span>ACCENT NOTE</span><input type="text" data-bind="content.features_hand" maxlength="120"></label>
+                <label class="field field--full"><span>HEADLINE</span><textarea data-bind="content.features_title" rows="2" maxlength="240"></textarea></label>
+                <label class="field field--full"><span>DESCRIPTION</span><textarea data-bind="content.features_desc" rows="2"></textarea></label>
               </div>
               <div class="editor" data-editor="features">
-                <div class="editor__head"><span class="mono">TARJETAS DE FUNCIONES</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="features"><span>AÑADIR FUNCIÓN</span><i>+</i></button></div>
+                <div class="editor__head"><span class="mono">FEATURE CARDS</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="features"><span>ADD FEATURE</span><i>+</i></button></div>
                 <div class="editor__list" id="editor-features"></div>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">E</span><span>04 · Soporte</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">E</span><span>04 · Support</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>ÍNDICE</span><input type="text" data-bind="content.support_index" maxlength="8"></label>
-                <label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.support_label" maxlength="60"></label>
+                <label class="field"><span>INDEX</span><input type="text" data-bind="content.support_index" maxlength="8"></label>
+                <label class="field"><span>LABEL</span><input type="text" data-bind="content.support_label" maxlength="60"></label>
                 <label class="field"><span>META</span><input type="text" data-bind="content.support_meta" maxlength="100"></label>
-                <label class="field field--full"><span>TITULAR</span><textarea data-bind="content.support_title" rows="2" maxlength="240"></textarea></label>
-                <label class="field field--full"><span>DESCRIPCIÓN</span><textarea data-bind="content.support_desc" rows="2"></textarea></label>
-                <label class="field"><span>TÍTULO DE TARJETA</span><input type="text" data-bind="content.support_card_title" maxlength="120"></label>
-                <label class="field"><span>ETIQUETA DEL SERVIDOR</span><input type="text" data-bind="content.support_server_label" maxlength="60"></label>
-                <label class="field field--full"><span>TEXTO DE TARJETA</span><textarea data-bind="content.support_card_text" rows="3"></textarea></label>
-                <label class="field field--full"><span>TÍTULO DE TICKETS</span><input type="text" data-bind="content.support_ticket_title" maxlength="160"></label>
-                <label class="field field--full"><span>TEXTO DE TICKETS</span><textarea data-bind="content.support_ticket_text" rows="3"></textarea></label>
-                <label class="field"><span>TEXTO BOTÓN SOPORTE</span><input type="text" data-bind="content.support_cta_label" maxlength="60"></label>
-                <label class="field"><span>TEXTO BOTÓN GITHUB</span><input type="text" data-bind="content.support_github_label" maxlength="60"></label>
+                <label class="field field--full"><span>HEADLINE</span><textarea data-bind="content.support_title" rows="2" maxlength="240"></textarea></label>
+                <label class="field field--full"><span>DESCRIPTION</span><textarea data-bind="content.support_desc" rows="2"></textarea></label>
+                <label class="field"><span>CARD TITLE</span><input type="text" data-bind="content.support_card_title" maxlength="120"></label>
+                <label class="field"><span>LABEL DEL SERVIDOR</span><input type="text" data-bind="content.support_server_label" maxlength="60"></label>
+                <label class="field field--full"><span>CARD TEXT</span><textarea data-bind="content.support_card_text" rows="3"></textarea></label>
+                <label class="field field--full"><span>TICKET TITLE</span><input type="text" data-bind="content.support_ticket_title" maxlength="160"></label>
+                <label class="field field--full"><span>TICKET TEXT</span><textarea data-bind="content.support_ticket_text" rows="3"></textarea></label>
+                <label class="field"><span>SUPPORT BUTTON LABEL</span><input type="text" data-bind="content.support_cta_label" maxlength="60"></label>
+                <label class="field"><span>GITHUB BUTTON LABEL</span><input type="text" data-bind="content.support_github_label" maxlength="60"></label>
               </div>
               <div class="editor" data-editor="steps">
-                <div class="editor__head"><span class="mono">PASOS DE SOPORTE</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="steps"><span>AÑADIR PASO</span><i>+</i></button></div>
+                <div class="editor__head"><span class="mono">SUPPORT STEPS</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="steps"><span>ADD STEP</span><i>+</i></button></div>
                 <div class="editor__list" id="editor-steps"></div>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">F</span><span>05 · Guía / FAQ</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">F</span><span>05 · Guide / FAQ</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>ÍNDICE</span><input type="text" data-bind="content.faq_index" maxlength="8"></label>
-                <label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.faq_label" maxlength="60"></label>
+                <label class="field"><span>INDEX</span><input type="text" data-bind="content.faq_index" maxlength="8"></label>
+                <label class="field"><span>LABEL</span><input type="text" data-bind="content.faq_label" maxlength="60"></label>
                 <label class="field"><span>META</span><input type="text" data-bind="content.faq_meta" maxlength="100"></label>
-                <label class="field"><span>NOTA MANUSCRITA</span><input type="text" data-bind="content.faq_hand" maxlength="120"></label>
-                <label class="field field--full"><span>TITULAR</span><textarea data-bind="content.faq_title" rows="2" maxlength="240"></textarea></label>
-                <label class="field field--full"><span>DESCRIPCIÓN</span><textarea data-bind="content.faq_desc" rows="2"></textarea></label>
+                <label class="field"><span>ACCENT NOTE</span><input type="text" data-bind="content.faq_hand" maxlength="120"></label>
+                <label class="field field--full"><span>HEADLINE</span><textarea data-bind="content.faq_title" rows="2" maxlength="240"></textarea></label>
+                <label class="field field--full"><span>DESCRIPTION</span><textarea data-bind="content.faq_desc" rows="2"></textarea></label>
               </div>
               <div class="editor" data-editor="faq">
-                <div class="editor__head"><span class="mono">PREGUNTAS Y RESPUESTAS</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="faq"><span>AÑADIR PREGUNTA</span><i>+</i></button></div>
+                <div class="editor__head"><span class="mono">QUESTIONS & ANSWERS</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="faq"><span>ADD QUESTION</span><i>+</i></button></div>
                 <div class="editor__list" id="editor-faq"></div>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">G</span><span>06 · Registro / Changelog</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">G</span><span>06 · Changelog</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
-                <label class="field"><span>ÍNDICE</span><input type="text" data-bind="content.changelog_index" maxlength="8"></label>
-                <label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.changelog_label" maxlength="60"></label>
+                <label class="field"><span>INDEX</span><input type="text" data-bind="content.changelog_index" maxlength="8"></label>
+                <label class="field"><span>LABEL</span><input type="text" data-bind="content.changelog_label" maxlength="60"></label>
                 <label class="field"><span>META</span><input type="text" data-bind="content.changelog_meta" maxlength="100"></label>
-                <label class="field field--full"><span>TITULAR</span><textarea data-bind="content.changelog_title" rows="2" maxlength="240"></textarea></label>
-                <label class="field field--full"><span>DESCRIPCIÓN</span><textarea data-bind="content.changelog_desc" rows="2"></textarea></label>
+                <label class="field field--full"><span>HEADLINE</span><textarea data-bind="content.changelog_title" rows="2" maxlength="240"></textarea></label>
+                <label class="field field--full"><span>DESCRIPTION</span><textarea data-bind="content.changelog_desc" rows="2"></textarea></label>
               </div>
               <div class="editor" data-editor="changelog">
-                <div class="editor__head"><span class="mono">VERSIONES</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="changelog"><span>AÑADIR VERSIÓN</span><i>+</i></button></div>
+                <div class="editor__head"><span class="mono">RELEASES</span><button type="button" class="btn btn--dark btn--sm" data-editor-add="changelog"><span>ADD RELEASE</span><i>+</i></button></div>
                 <div class="editor__list" id="editor-changelog"></div>
               </div>
             </div>
           </details>
 
           <details class="d-card">
-            <summary><span class="d-card__num mono">H</span><span>Llamada final (CTA)</span><i>+</i></summary>
+            <summary><span class="d-card__num mono">H</span><span>Final call to action (CTA)</span><i>+</i></summary>
             <div class="d-card__body">
               <div class="d-grid">
                 <label class="field"><span>KICKER</span><input type="text" data-bind="content.cta_kicker" maxlength="100"></label>
-                <label class="field field--full"><span>TITULAR</span><textarea data-bind="content.cta_title" rows="2" maxlength="240"></textarea></label>
+                <label class="field field--full"><span>HEADLINE</span><textarea data-bind="content.cta_title" rows="2" maxlength="240"></textarea></label>
                 <label class="field field--full"><span>TEXTO</span><textarea data-bind="content.cta_text" rows="2"></textarea></label>
-                <label class="field"><span>BOTÓN PRINCIPAL</span><input type="text" data-bind="content.cta_primary_label" maxlength="60"></label>
-                <label class="field"><span>BOTÓN DASHBOARD</span><input type="text" data-bind="content.cta_secondary_label" maxlength="60"></label>
+                <label class="field"><span>PRIMARY BUTTON</span><input type="text" data-bind="content.cta_primary_label" maxlength="60"></label>
+                <label class="field"><span>DASHBOARD BUTTON</span><input type="text" data-bind="content.cta_secondary_label" maxlength="60"></label>
               </div>
             </div>
           </details>
@@ -483,48 +558,48 @@
         <section class="view" data-view="appearance">
           <div class="view-head">
             <div>
-              <span class="mono">06 · APARIENCIA</span>
-              <h2>La paleta y el ritmo.</h2>
-              <p>Colores y efectos de la web pública. La previsualización usa las mismas variables que el sitio.</p>
+              <span class="mono">07 · APPEARANCE</span>
+              <h2>The palette and the rhythm.</h2>
+              <p>Colors and effects for the public site. The preview uses the same variables as the site.</p>
             </div>
             <div class="view-head__actions">
-              <button type="button" class="btn btn--outline-dark" data-reset-section="appearance"><span>RESTABLECER PALETA</span><i>↺</i></button>
+              <button type="button" class="btn btn--outline-dark" data-reset-section="appearance"><span>RESET PALETA</span><i>↺</i></button>
             </div>
           </div>
 
           <div class="appearance-grid">
             <div class="panel">
-              <div class="panel__head"><span class="mono">COLORES</span></div>
+              <div class="panel__head"><span class="mono">COLORS</span></div>
               <div class="color-grid">
-                <label class="color-field"><span class="mono">FONDO · INK</span><div><input type="color" data-color-picker="appearance.ink"><input type="text" data-bind="appearance.ink" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">BACKGROUND · INK</span><div><input type="color" data-color-picker="appearance.ink"><input type="text" data-bind="appearance.ink" maxlength="7"></div></label>
                 <label class="color-field"><span class="mono">INK 2</span><div><input type="color" data-color-picker="appearance.ink_2"><input type="text" data-bind="appearance.ink_2" maxlength="7"></div></label>
                 <label class="color-field"><span class="mono">INK 3</span><div><input type="color" data-color-picker="appearance.ink_3"><input type="text" data-bind="appearance.ink_3" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">CREMA</span><div><input type="color" data-color-picker="appearance.cream"><input type="text" data-bind="appearance.cream" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">CREMA 2</span><div><input type="color" data-color-picker="appearance.cream_2"><input type="text" data-bind="appearance.cream_2" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">CREMA 3</span><div><input type="color" data-color-picker="appearance.cream_3"><input type="text" data-bind="appearance.cream_3" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">ORO</span><div><input type="color" data-color-picker="appearance.gold"><input type="text" data-bind="appearance.gold" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">ÁMBAR</span><div><input type="color" data-color-picker="appearance.amber"><input type="text" data-bind="appearance.amber" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">ÓXIDO</span><div><input type="color" data-color-picker="appearance.rust"><input type="text" data-bind="appearance.rust" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">CREAM</span><div><input type="color" data-color-picker="appearance.cream"><input type="text" data-bind="appearance.cream" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">CREAM 2</span><div><input type="color" data-color-picker="appearance.cream_2"><input type="text" data-bind="appearance.cream_2" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">CREAM 3</span><div><input type="color" data-color-picker="appearance.cream_3"><input type="text" data-bind="appearance.cream_3" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">ACCENT</span><div><input type="color" data-color-picker="appearance.gold"><input type="text" data-bind="appearance.gold" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">AMBER</span><div><input type="color" data-color-picker="appearance.amber"><input type="text" data-bind="appearance.amber" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">CORAL</span><div><input type="color" data-color-picker="appearance.rust"><input type="text" data-bind="appearance.rust" maxlength="7"></div></label>
                 <label class="color-field"><span class="mono">TEAL</span><div><input type="color" data-color-picker="appearance.teal"><input type="text" data-bind="appearance.teal" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">TEAL PROFUNDO</span><div><input type="color" data-color-picker="appearance.teal_deep"><input type="text" data-bind="appearance.teal_deep" maxlength="7"></div></label>
-                <label class="color-field"><span class="mono">COBALTO</span><div><input type="color" data-color-picker="appearance.cobalt"><input type="text" data-bind="appearance.cobalt" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">DEEP TEAL</span><div><input type="color" data-color-picker="appearance.teal_deep"><input type="text" data-bind="appearance.teal_deep" maxlength="7"></div></label>
+                <label class="color-field"><span class="mono">COBALT</span><div><input type="color" data-color-picker="appearance.cobalt"><input type="text" data-bind="appearance.cobalt" maxlength="7"></div></label>
               </div>
               <div class="switch-grid switch-grid--single">
-                <label class="switch-row"><input type="checkbox" data-bind="appearance.grain"><span class="switch"></span><span><strong>Grano editorial</strong><small>Textura animada sutil sobre toda la web.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="appearance.custom_cursor"><span class="switch"></span><span><strong>Cursor personalizado</strong><small>Punto y anillo que sigue el ratón en escritorio.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="appearance.preloader"><span class="switch"></span><span><strong>Preloader</strong><small>Pantalla de carga con contador al entrar.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="appearance.ticker"><span class="switch"></span><span><strong>Ticker del hero</strong><small>Cinta de frases en movimiento bajo el hero.</small></span></label>
-                <label class="switch-row"><input type="checkbox" data-bind="appearance.animations"><span class="switch"></span><span><strong>Animaciones</strong><small>Revelados, contadores y canvas del hero.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="appearance.grain"><span class="switch"></span><span><strong>Editorial grain</strong><small>Subtle animated texture across the site.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="appearance.custom_cursor"><span class="switch"></span><span><strong>Custom cursor</strong><small>Dot and ring that follow the pointer on desktop.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="appearance.preloader"><span class="switch"></span><span><strong>Preloader</strong><small>Loading screen with counter on entry.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="appearance.ticker"><span class="switch"></span><span><strong>Hero ticker</strong><small>Moving phrase strip under the hero.</small></span></label>
+                <label class="switch-row"><input type="checkbox" data-bind="appearance.animations"><span class="switch"></span><span><strong>Animations</strong><small>Reveals, counters and hero canvas.</small></span></label>
               </div>
             </div>
             <div class="palette-preview" id="palette-preview">
-              <div class="palette-preview__top mono"><span>VISTA PREVIA</span><span>ARCHIVO VIVO</span></div>
-              <h3 class="palette-preview__title">TODO<br><em>EN UNO</em></h3>
-              <p class="palette-preview__hand">todo en un solo bot…</p>
+              <div class="palette-preview__top mono"><span>PREVIEW</span><span>SIGNAL DECK</span></div>
+              <h3 class="palette-preview__title">ONE BOT<br><em>EVERYTHING</em></h3>
+              <p class="palette-preview__hand">one bot, zero clutter…</p>
               <div class="palette-preview__swatches">
                 <span data-swatch="ink"></span><span data-swatch="cream"></span><span data-swatch="gold"></span><span data-swatch="rust"></span><span data-swatch="teal"></span><span data-swatch="cobalt"></span>
               </div>
-              <div class="palette-preview__buttons"><span class="pv-btn pv-btn--gold">AÑADIR AL SERVIDOR</span><span class="pv-btn pv-btn--ghost">SOPORTE ↗</span></div>
+              <div class="palette-preview__buttons"><span class="pv-btn pv-btn--gold">ADD TO MATADOR</span><span class="pv-btn pv-btn--ghost">SUPPORT ↗</span></div>
             </div>
           </div>
         </section>
@@ -533,30 +608,30 @@
         <section class="view" data-view="security">
           <div class="view-head">
             <div>
-              <span class="mono">07 · SEGURIDAD</span>
-              <h2>La llave del archivo.</h2>
-              <p>Cambia la contraseña de administración. Las sesiones abiertas en otros navegadores se cerrarán automáticamente.</p>
+              <span class="mono">08 · SECURITY</span>
+              <h2>The key to the deck.</h2>
+              <p>Change the admin password. Sessions open in other browsers close automatically.</p>
             </div>
           </div>
           <div class="grid-2">
             <article class="panel">
-              <div class="panel__head"><span class="mono">CAMBIAR CONTRASEÑA</span></div>
+              <div class="panel__head"><span class="mono">CHANGE PASSWORD</span></div>
               <form id="password-form" class="form-stack" novalidate>
-                <label class="field"><span>CONTRASEÑA ACTUAL</span><input type="password" id="pw-current" autocomplete="current-password" required></label>
-                <label class="field"><span>NUEVA CONTRASEÑA</span><input type="password" id="pw-new" autocomplete="new-password" minlength="8" required></label>
-                <label class="field"><span>REPETIR NUEVA CONTRASEÑA</span><input type="password" id="pw-confirm" autocomplete="new-password" required></label>
+                <label class="field"><span>CURRENT PASSWORD</span><input type="password" id="pw-current" autocomplete="current-password" required></label>
+                <label class="field"><span>NEW PASSWORD</span><input type="password" id="pw-new" autocomplete="new-password" minlength="8" required></label>
+                <label class="field"><span>REPETIR NEW PASSWORD</span><input type="password" id="pw-confirm" autocomplete="new-password" required></label>
                 <div class="auth__error" id="pw-error" role="alert" hidden></div>
-                <button type="submit" class="btn btn--gold" id="pw-submit"><span>ACTUALIZAR CONTRASEÑA</span><i>→</i></button>
+                <button type="submit" class="btn btn--gold" id="pw-submit"><span>UPDATE PASSWORD</span><i>→</i></button>
               </form>
             </article>
             <article class="panel">
-              <div class="panel__head"><span class="mono">ESTADO DE ACCESO</span></div>
+              <div class="panel__head"><span class="mono">ACCESS STATUS</span></div>
               <dl class="info-list" id="security-info"></dl>
               <div class="panel__note">
-                <p>La contraseña se guarda como hash con sal en la base de datos del bot. Nunca se envía a Matador ni se muestra en la auditoría.</p>
-                <p>También puedes definir <code>DASHBOARD_PASSWORD</code> en el entorno del servidor como alternativa de arranque.</p>
+                <p>The password is stored as a salted hash in the bot database. It is never sent to Matador or shown in the audit log.</p>
+                <p>You can also set <code>DASHBOARD_PASSWORD</code> in the server environment as a bootstrap fallback.</p>
               </div>
-              <button type="button" class="btn btn--outline-dark" id="security-logout"><span>CERRAR SESIÓN ACTUAL</span><i>⎋</i></button>
+              <button type="button" class="btn btn--outline-dark" id="security-logout"><span>SIGN OUT CURRENT SESSION</span><i>⎋</i></button>
             </article>
           </div>
         </section>
@@ -565,18 +640,18 @@
         <section class="view" data-view="audit">
           <div class="view-head">
             <div>
-              <span class="mono">08 · AUDITORÍA</span>
-              <h2>Todo deja rastro.</h2>
-              <p>Registro de accesos, cambios de configuración, sincronizaciones y contraseña. Se conservan los últimos 200 eventos.</p>
+              <span class="mono">09 · AUDIT</span>
+              <h2>Everything leaves a trace.</h2>
+              <p>Log of sign-ins, config changes, syncs and password updates. The last 200 events are kept.</p>
             </div>
             <div class="view-head__actions">
-              <button type="button" class="btn btn--outline-dark" id="audit-refresh"><span>RECARGAR</span><i>↻</i></button>
+              <button type="button" class="btn btn--outline-dark" id="audit-refresh"><span>RELOAD</span><i>↻</i></button>
             </div>
           </div>
           <article class="panel">
             <div class="table-wrap">
               <table class="table table--audit">
-                <thead><tr><th>Fecha</th><th>Actor</th><th>Acción</th><th>Detalle</th></tr></thead>
+                <thead><tr><th>Date</th><th>Actor</th><th>Action</th><th>Detail</th></tr></thead>
                 <tbody id="audit-list"></tbody>
               </table>
             </div>

@@ -151,15 +151,15 @@ impl Category {
         }
     }
 
-    pub fn label_es(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Category::Core => "Esenciales",
-            Category::Tools => "Herramientas",
-            Category::Interactive => "Interactivos",
-            Category::QuickFun => "Diversión rápida",
-            Category::Productivity => "Productividad",
-            Category::Text => "Texto e idioma",
-            Category::Lookups => "Consultas",
+            Category::Core => "Core",
+            Category::Tools => "Tools",
+            Category::Interactive => "Interactive",
+            Category::QuickFun => "Quick Fun",
+            Category::Productivity => "Productivity",
+            Category::Text => "Text & Language",
+            Category::Lookups => "Lookups",
         }
     }
 

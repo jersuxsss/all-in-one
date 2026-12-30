@@ -6,6 +6,8 @@ pub struct Config {
     pub base_url: String,
     pub token: String,
     pub app_id: Option<String>,
+    pub client_secret: Option<String>,
+    pub redirect_uri: Option<String>,
     pub shard: Option<String>,
     pub debug_events: bool,
     pub data_dir: PathBuf,
@@ -24,6 +26,14 @@ impl Config {
             .to_string();
         let token = std::env::var("MATADOR_TOKEN").context("MATADOR_TOKEN is not set")?;
         let app_id = std::env::var("MATADOR_CLIENT_ID")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let client_secret = std::env::var("MATADOR_CLIENT_SECRET")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let redirect_uri = std::env::var("MATADOR_REDIRECT_URI")
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
@@ -50,6 +60,8 @@ impl Config {
             base_url,
             token,
             app_id,
+            client_secret,
+            redirect_uri,
             shard,
             debug_events,
             data_dir,

@@ -21,16 +21,21 @@
   var setupRequired = false;
   var activeView = 'overview';
   var cmdSearch = '';
+  var authStatus = null;
+  var role = 'viewer';
+  var matador = null;
+  var serversData = null;
 
   var VIEW_META = {
-    overview: { title: 'Resumen', crumb: 'RESUMEN' },
-    site: { title: 'Sitio', crumb: 'SITIO PÚBLICO' },
-    commands: { title: 'Comandos', crumb: 'COMANDOS' },
-    support: { title: 'Soporte y tickets', crumb: 'SOPORTE Y TICKETS' },
-    content: { title: 'Contenido', crumb: 'CONTENIDO EDITORIAL' },
-    appearance: { title: 'Apariencia', crumb: 'APARIENCIA' },
-    security: { title: 'Seguridad', crumb: 'SEGURIDAD' },
-    audit: { title: 'Auditoría', crumb: 'AUDITORÍA' }
+    overview: { title: 'Overview', crumb: 'OVERVIEW' },
+    servers: { title: 'Servers', crumb: 'MATADOR SERVERS' },
+    site: { title: 'Site', crumb: 'PUBLIC SITE' },
+    commands: { title: 'Commands', crumb: 'COMMANDS' },
+    support: { title: 'Support & tickets', crumb: 'SUPPORT & TICKETS' },
+    content: { title: 'Content', crumb: 'EDITORIAL CONTENT' },
+    appearance: { title: 'Appearance', crumb: 'APPEARANCE' },
+    security: { title: 'Security', crumb: 'SECURITY' },
+    audit: { title: 'Audit', crumb: 'AUDIT' }
   };
 
   var STAT_KEYS = [
@@ -75,7 +80,7 @@
   function formatNumber(value) {
     var num = Number(value);
     if (!isFinite(num)) return String(value == null ? '—' : value);
-    try { return new Intl.NumberFormat('es-ES').format(num); }
+    try { return new Intl.NumberFormat('en-US').format(num); }
     catch (err) { return String(num); }
   }
 
@@ -93,7 +98,7 @@
   function formatTime(ts) {
     if (!ts) return '—';
     try {
-      return new Date(ts * 1000).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return new Date(ts * 1000).toLocaleString('en-US', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
     } catch (err) { return String(ts); }
   }
 
@@ -121,7 +126,7 @@
   }
 
   function copyText(value, label) {
-    function done() { toast('Copiado: ' + (label || value), 'ok'); }
+    function done() { toast('Copied: ' + (label || value), 'ok'); }
     function fallback() {
       try {
         var area = document.createElement('textarea');
@@ -132,8 +137,8 @@
         area.select();
         var ok = document.execCommand('copy');
         document.body.removeChild(area);
-        if (ok) done(); else toast('Copia manual: ' + value, 'error');
-      } catch (err) { toast('Copia manual: ' + value, 'error'); }
+        if (ok) done(); else toast('Manual copy: ' + value, 'error');
+      } catch (err) { toast('Manual copy: ' + value, 'error'); }
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(value).then(done).catch(fallback);
@@ -149,17 +154,17 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     var response;
     try {
-      response = await fetch(path, { method: options.method || 'GET', headers: headers, body: options.body });
+      response = await fetch(path, { method: options.method || 'GET', headers: headers, body: options.body, credentials: 'same-origin' });
     } catch (err) {
-      throw new Error('No se pudo conectar con el servidor.');
+      throw new Error('Could not reach the server.');
     }
     var text = await response.text();
     var data = null;
     if (text) { try { data = JSON.parse(text); } catch (err) { data = null; } }
-    if (response.status === 401 && token && path !== '/api/auth/login' && path !== '/api/auth/setup') {
+    if (response.status === 401 && path !== '/api/auth/login' && path !== '/api/auth/setup' && path !== '/api/auth/status') {
       clearToken();
-      showAuthScreen({ setup_required: false });
-      throw new Error((data && data.error) || 'La sesión ha caducado. Vuelve a entrar.');
+      showAuthScreen({ setup_required: false, matador_oauth: authStatus ? authStatus.matador_oauth : true });
+      throw new Error((data && data.error) || 'Your session expired. Sign in again.');
     }
     if (!response.ok) {
       var error = new Error((data && (data.error || data.message)) || ('Error HTTP ' + response.status));
@@ -196,44 +201,74 @@
 
   function showAuthScreen(status) {
     status = status || {};
+    authStatus = status;
     setupRequired = !!status.setup_required;
     var screen = $('#auth-screen');
     var app = $('#app');
     if (screen) screen.hidden = false;
     if (app) app.hidden = true;
-    $('#auth-mode').textContent = setupRequired ? 'PRIMER ARRANQUE · CONFIGURACIÓN' : 'ACCESO PRIVADO · SESIÓN SEGURA';
-    $('#auth-title').textContent = setupRequired ? 'Crea la llave del archivo.' : 'Entrar al dashboard';
+    var oauthOn = status.matador_oauth !== false;
+    var matadorBtn = $('#matador-login-btn');
+    if (matadorBtn) matadorBtn.hidden = !oauthOn;
+    var matadorNote = $('#matador-login-note');
+    if (matadorNote) {
+      matadorNote.hidden = !oauthOn;
+      matadorNote.textContent = oauthOn ? 'OAuth 2.0 + PKCE · scopes: identify + servers' : 'Matador OAuth is not configured on this server';
+    }
+    var divider = $('#auth-divider');
+    if (divider) divider.hidden = !oauthOn;
+    $('#auth-mode').textContent = setupRequired ? 'FIRST RUN · SETUP' : 'PRIVATE ACCESS · SECURE SESSION';
+    $('#auth-title').textContent = setupRequired ? 'Create the deck key.' : 'Sign in to Command Deck';
     $('#auth-sub').textContent = setupRequired
-      ? 'Define la contraseña de administración. Se guardará cifrada y solo tú la conocerás.'
-      : 'Introduce la contraseña de administración para continuar.';
+      ? 'Continue with Matador to manage the deck, or create an admin password as a fallback.'
+      : 'Continue with Matador to see the bot servers and your own servers, or use the admin password.';
     $('#field-confirm').hidden = !setupRequired;
     $('#auth-password').setAttribute('autocomplete', setupRequired ? 'new-password' : 'current-password');
-    $('#auth-submit').querySelector('span').textContent = setupRequired ? 'CREAR CONTRASEÑA Y ENTRAR' : 'ENTRAR';
+    $('#auth-submit').querySelector('span').textContent = setupRequired ? 'CREATE PASSWORD & SIGN IN' : 'SIGN IN';
     $('#auth-note').textContent = setupRequired
-      ? 'Mínimo 8 caracteres · se guarda como hash con sal en la base de datos.'
-      : 'Sesión privada · la contraseña nunca se guarda en claro.';
+      ? 'At least 8 characters · stored as a salted hash in the database.'
+      : 'Private session · the password is never stored in plain text.';
     setAuthError('');
     $('#auth-password').value = '';
     $('#auth-confirm').value = '';
     setAuthBusy(false);
   }
 
+  function consumeAuthQuery() {
+    var params = new URLSearchParams(window.location.search || '');
+    var authError = params.get('auth_error');
+    var authOk = params.get('auth') === 'matador';
+    if (authError || authOk) {
+      try { history.replaceState(null, '', window.location.pathname + (window.location.hash || '')); } catch (err) { /* ignore */ }
+    }
+    return { error: authError, ok: authOk };
+  }
+
   async function checkAuthStatus() {
+    var query = consumeAuthQuery();
+    if (query.ok) clearToken();
     try {
       var headers = {};
       if (token) headers.Authorization = 'Bearer ' + token;
-      var response = await fetch('/api/auth/status', { headers: headers });
+      var response = await fetch('/api/auth/status', { headers: headers, credentials: 'same-origin' });
       var data = await response.json();
-      if (data.authenticated && token) {
+      if (data.authenticated) {
+        authStatus = data;
+        role = data.role || 'admin';
+        matador = data.matador || null;
         showApp();
         await loadAll();
+        if (query.ok) toast('Signed in with Matador.', 'ok');
       } else {
         if (token) clearToken();
+        role = 'viewer';
+        matador = null;
         showAuthScreen(data);
+        if (query.error) setAuthError(query.error);
       }
     } catch (err) {
       showAuthScreen({ setup_required: false });
-      setAuthError('No se pudo conectar con el servidor.');
+      setAuthError('Could not reach the server.');
     }
   }
 
@@ -242,10 +277,10 @@
     var password = $('#auth-password').value;
     var confirm = $('#auth-confirm').value;
     setAuthError('');
-    if (!password) { setAuthError('Introduce la contraseña.'); return; }
+    if (!password) { setAuthError('Enter the password.'); return; }
     if (setupRequired) {
-      if (password.length < 8) { setAuthError('La contraseña debe tener al menos 8 caracteres.'); return; }
-      if (password !== confirm) { setAuthError('Las contraseñas no coinciden.'); return; }
+      if (password.length < 8) { setAuthError('Password must be at least 8 characters.'); return; }
+      if (password !== confirm) { setAuthError('Passwords do not match.'); return; }
     }
     setAuthBusy(true);
     try {
@@ -258,7 +293,7 @@
       var data = {};
       try { data = await response.json(); } catch (err) { data = {}; }
       if (!response.ok) {
-        setAuthError(data.error || 'No se pudo iniciar sesión.');
+        setAuthError(data.error || 'Could not sign in.');
         setAuthBusy(false);
         return;
       }
@@ -267,32 +302,109 @@
       $('#auth-password').value = '';
       $('#auth-confirm').value = '';
       setAuthBusy(false);
+      role = 'admin';
+      matador = null;
+      authStatus = Object.assign({}, authStatus || {}, { authenticated: true, role: 'admin', matador: null });
       showApp();
       await loadAll();
     } catch (err) {
-      setAuthError('No se pudo conectar con el servidor.');
+      setAuthError('Could not reach the server.');
       setAuthBusy(false);
     }
   }
 
   async function logout() {
-    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Cerrar sesión igualmente?')) return;
+    if (dirty && !window.confirm('You have unsaved changes. Sign out anyway?')) return;
+    var oauthOn = authStatus ? authStatus.matador_oauth : true;
     try {
-      if (token) await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+      var headers = {};
+      if (token) headers.Authorization = 'Bearer ' + token;
+      await fetch('/api/auth/logout', { method: 'POST', headers: headers });
     } catch (err) { /* ignore */ }
     clearToken();
     dirty = false;
     config = null;
     overview = null;
-    showAuthScreen({ setup_required: false });
+    serversData = null;
+    authStatus = null;
+    role = 'viewer';
+    matador = null;
+    showAuthScreen({ setup_required: false, matador_oauth: oauthOn });
     checkAuthStatus();
   }
 
   /* ---------- App shell ---------- */
 
+  var ADMIN_VIEWS = ['site', 'commands', 'support', 'content', 'appearance', 'security', 'audit'];
+
+  function avatarMarkup(avatar, name) {
+    var label = String(name || 'M').trim().charAt(0).toUpperCase() || 'M';
+    var url = String(avatar || '').trim();
+    if (/^https?:\/\//i.test(url)) {
+      return '<span class="avatar avatar--image" style="background-image:url(\'' + esc(url).replace(/'/g, '%27') + '\')" aria-hidden="true">' + esc(label) + '</span>';
+    }
+    return '<span class="avatar" aria-hidden="true">' + esc(label) + '</span>';
+  }
+
+  function setAvatar(el, avatar, name) {
+    if (!el) return;
+    var label = String(name || 'M').trim().charAt(0).toUpperCase() || 'M';
+    el.textContent = label;
+    var url = String(avatar || '').trim();
+    if (/^https?:\/\//i.test(url)) {
+      el.classList.add('avatar--image');
+      el.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+    } else {
+      el.classList.remove('avatar--image');
+      el.style.backgroundImage = '';
+    }
+  }
+
+  function applyRoleUI() {
+    var isAdmin = role === 'admin';
+    $$('[data-admin-only]').forEach(function (el) { el.hidden = !isAdmin; });
+    var saveBtn = $('#save-btn');
+    if (saveBtn) saveBtn.hidden = !isAdmin;
+    var dirtyPill = $('#dirty-pill');
+    if (dirtyPill && !isAdmin) dirtyPill.hidden = true;
+
+    var userWrap = $('#sidebar-user');
+    if (userWrap) {
+      userWrap.hidden = !matador && !isAdmin;
+      if (matador) {
+        setAvatar($('#sidebar-avatar'), matador.avatar, matador.name || matador.username);
+        $('#sidebar-user-name').textContent = matador.name || matador.username || 'Matador user';
+        $('#sidebar-user-role').textContent = (matador.username ? '@' + matador.username + ' · ' : '') + (isAdmin ? 'Admin' : 'Viewer');
+      } else if (isAdmin) {
+        setAvatar($('#sidebar-avatar'), '', 'A');
+        $('#sidebar-user-name').textContent = 'Admin password';
+        $('#sidebar-user-role').textContent = 'Administrator';
+      }
+    }
+
+    var welcome = $('#welcome-strip');
+    if (welcome) {
+      welcome.hidden = !matador && !isAdmin;
+      if (matador) {
+        setAvatar($('#welcome-avatar'), matador.avatar, matador.name || matador.username);
+        $('#welcome-name').textContent = (matador.name || matador.username || 'Matador user') + (matador.username ? ' · @' + matador.username : '');
+        $('#welcome-role').textContent = isAdmin ? 'Administrator · Matador sign-in' : 'Viewer · Matador sign-in';
+        var reconnect = $('#welcome-reconnect');
+        if (reconnect) reconnect.hidden = true;
+      } else if (isAdmin) {
+        setAvatar($('#welcome-avatar'), '', 'A');
+        $('#welcome-name').textContent = 'Admin password session';
+        $('#welcome-role').textContent = 'Administrator';
+        var reconnectPw = $('#welcome-reconnect');
+        if (reconnectPw) reconnectPw.hidden = false;
+      }
+    }
+  }
+
   function showApp() {
     $('#auth-screen').hidden = true;
     $('#app').hidden = false;
+    applyRoleUI();
     closeSidebar();
     var hash = (window.location.hash || '').replace('#', '');
     if (VIEW_META[hash]) activeView = hash;
@@ -301,6 +413,7 @@
 
   function switchView(view, silent) {
     if (!VIEW_META[view]) view = 'overview';
+    if (role !== 'admin' && ADMIN_VIEWS.indexOf(view) !== -1) view = 'overview';
     activeView = view;
     $$('.view').forEach(function (section) {
       section.classList.toggle('is-active', section.getAttribute('data-view') === view);
@@ -310,7 +423,7 @@
     });
     $('#page-title').textContent = VIEW_META[view].title;
     $('#crumb').textContent = VIEW_META[view].crumb;
-    document.title = VIEW_META[view].title + ' — All In One Dashboard';
+    document.title = VIEW_META[view].title + ' — All In One Command Deck';
     if (!silent) {
       try { history.replaceState(null, '', '#' + view); } catch (err) { /* ignore */ }
     }
@@ -345,39 +458,70 @@
   async function loadAll() {
     setBusy('#refresh-btn', true);
     try {
-      var results = await Promise.all([
-        api('/api/admin/config'),
-        api('/api/admin/overview'),
-        api('/api/admin/audit')
-      ]);
-      config = results[0];
-      overview = results[1];
-      auditEntries = (results[2] && results[2].entries) || [];
+      var isAdmin = role === 'admin';
+      var requests = [api('/api/admin/overview'), api('/api/matador/servers')];
+      if (isAdmin) requests.push(api('/api/admin/config'), api('/api/admin/audit'));
+      var results = await Promise.all(requests);
+      overview = results[0];
+      serversData = results[1];
+      if (isAdmin) {
+        config = results[2];
+        auditEntries = (results[3] && results[3].entries) || [];
+      } else {
+        config = null;
+        auditEntries = [];
+      }
       allCommands = (overview && overview.commands) || [];
+      if (overview && overview.auth) {
+        if (overview.auth.role) role = overview.auth.role;
+        if (overview.auth.matador) matador = overview.auth.matador;
+      }
       dirty = false;
       updateDirtyUI();
-      bindInputs();
-      renderEditors();
-      renderCommandsList();
+      applyRoleUI();
+      if (config) {
+        bindInputs();
+        renderEditors();
+        renderCommandsList();
+        renderAppearancePreview();
+        renderSupportLinks();
+      }
       renderOverview();
+      renderServers();
       renderAudit();
       renderSecurityInfo();
-      renderSupportLinks();
       switchView(activeView, true);
     } catch (err) {
-      if (err.status !== 401) toast(err.message || 'No se pudieron cargar los datos.', 'error');
+      if (err.status !== 401) toast(err.message || 'Could not load data.', 'error');
     } finally {
       setBusy('#refresh-btn', false);
     }
   }
 
+  async function loadServers() {
+    try {
+      serversData = await api('/api/matador/servers');
+      if (serversData && serversData.matador) matador = serversData.matador;
+      if (serversData && serversData.role) role = serversData.role;
+      renderServers();
+      applyRoleUI();
+    } catch (err) {
+      if (err.status !== 401) toast(err.message || 'Could not load servers.', 'error');
+    }
+  }
+
   async function refreshOverview() {
     try {
-      var results = await Promise.all([api('/api/admin/overview'), api('/api/admin/audit')]);
+      var isAdmin = role === 'admin';
+      var requests = [api('/api/admin/overview'), api('/api/matador/servers')];
+      if (isAdmin) requests.push(api('/api/admin/audit'));
+      var results = await Promise.all(requests);
       overview = results[0];
-      auditEntries = (results[1] && results[1].entries) || [];
+      serversData = results[1];
+      auditEntries = isAdmin ? ((results[2] && results[2].entries) || []) : [];
       allCommands = (overview && overview.commands) || [];
       renderOverview();
+      renderServers();
       renderAudit();
       renderSecurityInfo();
       renderSupportLinks();
@@ -388,17 +532,18 @@
   }
 
   async function refreshAudit() {
+    if (role !== 'admin') return;
     try {
       var data = await api('/api/admin/audit');
       auditEntries = (data && data.entries) || [];
       renderAudit();
     } catch (err) {
-      if (err.status !== 401) toast(err.message || 'No se pudo cargar la auditoría.', 'error');
+      if (err.status !== 401) toast(err.message || 'Could not load the audit log.', 'error');
     }
   }
 
   async function saveConfig() {
-    if (!config || saving) return false;
+    if (!config || saving || role !== 'admin') return false;
     saving = true;
     updateDirtyUI();
     try {
@@ -414,17 +559,17 @@
       renderAppearancePreview();
       if (data && data.commands_sync) {
         if (data.commands_sync.ok) {
-          toast('Cambios guardados · ' + data.commands_sync.count + ' comandos sincronizados con Matador', 'ok');
+          toast('Changes saved · ' + data.commands_sync.count + ' commands synced with Matador', 'ok');
         } else {
-          toast('Cambios guardados, pero falló la sincronización: ' + (data.commands_sync.error || 'error desconocido'), 'error');
+          toast('Changes saved, but sync failed: ' + (data.commands_sync.error || 'unknown error'), 'error');
         }
       } else {
-        toast('Cambios guardados. La web ya los muestra.', 'ok');
+        toast('Changes saved. The site is already showing them.', 'ok');
       }
       await refreshOverview();
       return true;
     } catch (err) {
-      if (err.status !== 401) toast(err.message || 'No se pudo guardar la configuración.', 'error');
+      if (err.status !== 401) toast(err.message || 'Could not save configuration.', 'error');
       return false;
     } finally {
       saving = false;
@@ -433,9 +578,9 @@
   }
 
   async function refreshAll() {
-    if (dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos y recargar los datos?')) return;
+    if (dirty && !window.confirm('You have unsaved changes. Discard them and reload?')) return;
     await loadAll();
-    toast('Datos actualizados.', 'ok');
+    toast('Data refreshed.', 'ok');
   }
 
   /* ---------- Inputs ---------- */
@@ -509,64 +654,64 @@
 
   var EDITORS = {
     stats: {
-      title: 'Cifra',
-      empty: 'Sin tarjetas de cifras. Se ocultará la sección de cifras.',
-      create: function () { return { key: 'commands_available', label: 'NUEVA CIFRA', note: '' }; },
+      title: 'Stat',
+      empty: 'No stat cards. The stats section will be hidden.',
+      create: function () { return { key: 'commands_available', label: 'NEW STAT', note: '' }; },
       render: function (item, i) {
         var options = STAT_KEYS.map(function (key) {
           return '<option value="' + esc(key) + '"' + (item.key === key ? ' selected' : '') + '>' + esc(key) + '</option>';
         }).join('');
         return '<div class="d-grid">' +
-          '<label class="field"><span>DATO</span><select data-bind="content.stats.' + i + '.key">' + options + '</select></label>' +
-          '<label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.stats.' + i + '.label" value="' + esc(item.label) + '" maxlength="60"></label>' +
-          '<label class="field field--full"><span>NOTA</span><input type="text" data-bind="content.stats.' + i + '.note" value="' + esc(item.note) + '" maxlength="120"></label>' +
+          '<label class="field"><span>DATA KEY</span><select data-bind="content.stats.' + i + '.key">' + options + '</select></label>' +
+          '<label class="field"><span>LABEL</span><input type="text" data-bind="content.stats.' + i + '.label" value="' + esc(item.label) + '" maxlength="60"></label>' +
+          '<label class="field field--full"><span>NOTE</span><input type="text" data-bind="content.stats.' + i + '.note" value="' + esc(item.note) + '" maxlength="120"></label>' +
         '</div>';
       }
     },
     features: {
-      title: 'Función',
-      empty: 'Sin tarjetas de funciones.',
-      create: function () { return { tag: 'NUEVA · SECCIÓN', title: 'Nueva función', text: '' }; },
+      title: 'Feature',
+      empty: 'No feature cards.',
+      create: function () { return { tag: 'NEW · SECTION', title: 'New feature', text: '' }; },
       render: function (item, i) {
         return '<div class="d-grid">' +
-          '<label class="field"><span>ETIQUETA</span><input type="text" data-bind="content.features.' + i + '.tag" value="' + esc(item.tag) + '" maxlength="60"></label>' +
-          '<label class="field"><span>TÍTULO</span><input type="text" data-bind="content.features.' + i + '.title" value="' + esc(item.title) + '" maxlength="120"></label>' +
-          '<label class="field field--full"><span>TEXTO</span><textarea data-bind="content.features.' + i + '.text" rows="2" maxlength="600">' + esc(item.text) + '</textarea></label>' +
+          '<label class="field"><span>LABEL</span><input type="text" data-bind="content.features.' + i + '.tag" value="' + esc(item.tag) + '" maxlength="60"></label>' +
+          '<label class="field"><span>TITLE</span><input type="text" data-bind="content.features.' + i + '.title" value="' + esc(item.title) + '" maxlength="120"></label>' +
+          '<label class="field field--full"><span>TEXT</span><textarea data-bind="content.features.' + i + '.text" rows="2" maxlength="600">' + esc(item.text) + '</textarea></label>' +
         '</div>';
       }
     },
     steps: {
-      title: 'Paso',
-      empty: 'Sin pasos de soporte.',
-      create: function () { return { title: 'Nuevo paso', text: '' }; },
+      title: 'Step',
+      empty: 'No support steps.',
+      create: function () { return { title: 'New step', text: '' }; },
       render: function (item, i) {
         return '<div class="d-grid">' +
-          '<label class="field"><span>TÍTULO</span><input type="text" data-bind="content.support_steps.' + i + '.title" value="' + esc(item.title) + '" maxlength="120"></label>' +
-          '<label class="field field--full"><span>TEXTO</span><textarea data-bind="content.support_steps.' + i + '.text" rows="2" maxlength="600">' + esc(item.text) + '</textarea></label>' +
+          '<label class="field"><span>TITLE</span><input type="text" data-bind="content.support_steps.' + i + '.title" value="' + esc(item.title) + '" maxlength="120"></label>' +
+          '<label class="field field--full"><span>TEXT</span><textarea data-bind="content.support_steps.' + i + '.text" rows="2" maxlength="600">' + esc(item.text) + '</textarea></label>' +
         '</div>';
       }
     },
     faq: {
-      title: 'Pregunta',
-      empty: 'Sin preguntas frecuentes.',
-      create: function () { return { question: 'Nueva pregunta', answer: 'Nueva respuesta' }; },
+      title: 'Question',
+      empty: 'No FAQ items.',
+      create: function () { return { question: 'New question', answer: 'New answer' }; },
       render: function (item, i) {
         return '<div class="d-grid">' +
-          '<label class="field field--full"><span>PREGUNTA</span><input type="text" data-bind="content.faq.' + i + '.question" value="' + esc(item.question) + '" maxlength="240"></label>' +
-          '<label class="field field--full"><span>RESPUESTA</span><textarea data-bind="content.faq.' + i + '.answer" rows="3" maxlength="1200">' + esc(item.answer) + '</textarea></label>' +
+          '<label class="field field--full"><span>QUESTION</span><input type="text" data-bind="content.faq.' + i + '.question" value="' + esc(item.question) + '" maxlength="240"></label>' +
+          '<label class="field field--full"><span>ANSWER</span><textarea data-bind="content.faq.' + i + '.answer" rows="3" maxlength="1200">' + esc(item.answer) + '</textarea></label>' +
         '</div>';
       }
     },
     changelog: {
-      title: 'Versión',
-      empty: 'Sin versiones en el registro.',
-      create: function () { return { version: 'v0.0.0', date: new Date().toISOString().slice(0, 10), title: 'Nueva versión', items: [] }; },
+      title: 'Release',
+      empty: 'No releases in the changelog.',
+      create: function () { return { version: 'v0.0.0', date: new Date().toISOString().slice(0, 10), title: 'New release', items: [] }; },
       render: function (item, i) {
         return '<div class="d-grid">' +
-          '<label class="field"><span>VERSIÓN</span><input type="text" data-bind="content.changelog.' + i + '.version" value="' + esc(item.version) + '" maxlength="40"></label>' +
-          '<label class="field"><span>FECHA</span><input type="text" data-bind="content.changelog.' + i + '.date" value="' + esc(item.date) + '" maxlength="40"></label>' +
-          '<label class="field field--full"><span>TÍTULO</span><input type="text" data-bind="content.changelog.' + i + '.title" value="' + esc(item.title) + '" maxlength="160"></label>' +
-          '<label class="field field--full"><span>CAMBIOS (UNA LÍNEA POR CAMBIO)</span><textarea data-bind-list="content.changelog.' + i + '.items" rows="3">' + esc((item.items || []).join('\n')) + '</textarea></label>' +
+          '<label class="field"><span>VERSION</span><input type="text" data-bind="content.changelog.' + i + '.version" value="' + esc(item.version) + '" maxlength="40"></label>' +
+          '<label class="field"><span>DATE</span><input type="text" data-bind="content.changelog.' + i + '.date" value="' + esc(item.date) + '" maxlength="40"></label>' +
+          '<label class="field field--full"><span>TITLE</span><input type="text" data-bind="content.changelog.' + i + '.title" value="' + esc(item.title) + '" maxlength="160"></label>' +
+          '<label class="field field--full"><span>CHANGES (ONE PER LINE)</span><textarea data-bind-list="content.changelog.' + i + '.items" rows="3">' + esc((item.items || []).join('\n')) + '</textarea></label>' +
         '</div>';
       }
     }
@@ -584,7 +729,7 @@
     wrap.innerHTML = items.map(function (item, i) {
       return '<div class="editor-item">' +
         '<div class="editor-item__head"><span>' + esc(def.title) + ' ' + pad(i + 1) + '</span>' +
-        '<button type="button" class="editor-item__remove" data-editor-remove="' + esc(name) + '" data-index="' + i + '">ELIMINAR ✕</button></div>' +
+        '<button type="button" class="editor-item__remove" data-editor-remove="' + esc(name) + '" data-index="' + i + '">REMOVE ✕</button></div>' +
         def.render(item, i) +
       '</div>';
     }).join('');
@@ -617,9 +762,9 @@
     });
     var disabledCount = commands.filter(function (cmd) { return disabled.indexOf(cmd.name) !== -1; }).length;
     var stats = $('#cmd-stats');
-    if (stats) stats.textContent = (commands.length - disabledCount) + ' activos · ' + disabledCount + ' desactivados · ' + commands.length + ' en total';
+    if (stats) stats.textContent = (commands.length - disabledCount) + ' active · ' + disabledCount + ' disabled · ' + commands.length + ' total';
     if (!list.length) {
-      wrap.innerHTML = '<div class="cmd-empty">NO HAY COMANDOS QUE COINCIDAN CON LA BÚSQUEDA.</div>';
+      wrap.innerHTML = '<div class="cmd-empty">NO COMMANDS MATCH YOUR SEARCH.</div>';
       return;
     }
     wrap.innerHTML = list.map(function (cmd) {
@@ -634,15 +779,15 @@
           '<span class="cmd-row__meta">' + esc(cmd.category_label || cmd.category || '') + '</span></div>' +
         '</div>' +
         '<div class="cmd-row__about">' +
-          '<input type="text" data-command-about="' + esc(cmd.name) + '" value="' + esc(custom) + '" placeholder="' + esc(fallback) + '" maxlength="300" aria-label="Descripción de /' + esc(cmd.name) + '">' +
-          '<small>' + esc(cmd.usage || ('/' + cmd.name)) + (custom ? ' · descripción personalizada' : ' · descripción por defecto') + '</small>' +
+          '<input type="text" data-command-about="' + esc(cmd.name) + '" value="' + esc(custom) + '" placeholder="' + esc(fallback) + '" maxlength="300" aria-label="Description for /' + esc(cmd.name) + '">' +
+          '<small>' + esc(cmd.usage || ('/' + cmd.name)) + (custom ? ' · custom description' : ' · default description') + '</small>' +
         '</div>' +
         '<div class="cmd-row__side">' +
-          '<label class="switch-row" title="Activar o desactivar comando">' +
+          '<label class="switch-row" title="Enable or disable command">' +
             '<input type="checkbox" data-command-toggle="' + esc(cmd.name) + '"' + (enabled ? ' checked' : '') + '>' +
-            '<span class="switch"></span><span><strong data-command-state>' + (enabled ? 'ACTIVO' : 'PAUSADO') + '</strong></span>' +
+            '<span class="switch"></span><span><strong data-command-state>' + (enabled ? 'ACTIVE' : 'PAUSED') + '</strong></span>' +
           '</label>' +
-          '<button type="button" class="cmd-row__reset" data-command-reset="' + esc(cmd.name) + '">RESTABLECER</button>' +
+          '<button type="button" class="cmd-row__reset" data-command-reset="' + esc(cmd.name) + '">RESET</button>' +
         '</div>' +
       '</article>';
     }).join('');
@@ -657,19 +802,19 @@
     var toggle = $('[data-command-toggle="' + name + '"]', row);
     if (toggle) toggle.checked = enabled;
     var state = $('[data-command-state]', row);
-    if (state) state.textContent = enabled ? 'ACTIVO' : 'PAUSADO';
+    if (state) state.textContent = enabled ? 'ACTIVE' : 'PAUSED';
     var input = $('[data-command-about="' + name + '"]', row);
     var custom = config.commands.about[name] || '';
     if (input) input.value = custom;
     var small = $('.cmd-row__about small', row);
     if (small) {
       var usage = small.textContent.split(' · ')[0];
-      small.textContent = usage + (custom ? ' · descripción personalizada' : ' · descripción por defecto');
+      small.textContent = usage + (custom ? ' · custom description' : ' · default description');
     }
     var commands = allCommands || [];
     var disabledCount = commands.filter(function (cmd) { return config.commands.disabled.indexOf(cmd.name) !== -1; }).length;
     var stats = $('#cmd-stats');
-    if (stats) stats.textContent = (commands.length - disabledCount) + ' activos · ' + disabledCount + ' desactivados · ' + commands.length + ' en total';
+    if (stats) stats.textContent = (commands.length - disabledCount) + ' active · ' + disabledCount + ' disabled · ' + commands.length + ' total';
   }
 
   function setCommandEnabled(name, enabled) {
@@ -692,7 +837,7 @@
       var small = $('.cmd-row__about small', row);
       if (small) {
         var usage = small.textContent.split(' · ')[0];
-        small.textContent = usage + (text ? ' · descripción personalizada' : ' · descripción por defecto');
+        small.textContent = usage + (text ? ' · custom description' : ' · default description');
       }
       if (input && input.value !== String(value || '')) input.value = value || '';
     }
@@ -721,10 +866,10 @@
     setBusy('#overview-sync-btn', true);
     try {
       var data = await api('/api/admin/commands/sync', { method: 'POST' });
-      toast('Comandos sincronizados con Matador (' + data.count + ')', 'ok');
+      toast('Commands synced with Matador (' + data.count + ')', 'ok');
       await refreshOverview();
     } catch (err) {
-      if (err.status !== 401) toast(err.message || 'No se pudo sincronizar con Matador.', 'error');
+      if (err.status !== 401) toast(err.message || 'Could not sync with Matador.', 'error');
     } finally {
       setBusy('#commands-sync-btn', false);
       setBusy('#overview-sync-btn', false);
@@ -739,14 +884,14 @@
     var bot = overview.bot || {};
     var auth = overview.auth || {};
     var cards = [
-      { value: formatNumber(s.servers || 0), label: 'SERVIDORES', note: 'visibles por el bot', cls: ' stat-card--accent' },
-      { value: formatNumber(s.unique_members || 0), label: 'MIEMBROS ÚNICOS', note: 'en esos servidores', cls: '' },
-      { value: formatNumber(s.commands_run || 0), label: 'COMANDOS EJECUTADOS', note: 'desde el arranque', cls: '' },
-      { value: formatNumber(s.interactions || 0), label: 'INTERACCIONES', note: 'atendidas en vivo', cls: '' },
-      { value: formatNumber(s.messages_sent || 0), label: 'MENSAJES ENVIADOS', note: 'respuestas y avisos', cls: '' },
-      { value: (s.commands_available != null ? s.commands_available : '—') + ' / ' + (s.commands_total != null ? s.commands_total : '—'), label: 'COMANDOS ACTIVOS', note: 'disponibles ahora', cls: '' },
-      { value: formatDuration(s.uptime_seconds || 0), label: 'TIEMPO EN LÍNEA', note: 'sin reinicios', cls: '' },
-      { value: 'v' + (bot.version || s.version || '—'), label: 'VERSIÓN', note: 'All In One', cls: ' stat-card--dark' }
+      { value: formatNumber(s.servers || 0), label: 'SERVERS', note: 'visible to the bot', cls: ' stat-card--accent' },
+      { value: formatNumber(s.unique_members || 0), label: 'UNIQUE MEMBERS', note: 'across those servers', cls: '' },
+      { value: formatNumber(s.commands_run || 0), label: 'COMMANDS RUN', note: 'since startup', cls: '' },
+      { value: formatNumber(s.interactions || 0), label: 'INTERACTIONS', note: 'handled live', cls: '' },
+      { value: formatNumber(s.messages_sent || 0), label: 'MESSAGES SENT', note: 'replies and notices', cls: '' },
+      { value: (s.commands_available != null ? s.commands_available : '—') + ' / ' + (s.commands_total != null ? s.commands_total : '—'), label: 'ACTIVE COMMANDS', note: 'available now', cls: '' },
+      { value: formatDuration(s.uptime_seconds || 0), label: 'UPTIME', note: 'without restarts', cls: '' },
+      { value: 'v' + (bot.version || s.version || '—'), label: 'VERSION', note: 'All In One', cls: ' stat-card--dark' }
     ];
     $('#overview-stats').innerHTML = cards.map(function (card) {
       return '<article class="stat-card' + card.cls + '">' +
@@ -757,11 +902,11 @@
     }).join('');
 
     var servers = overview.servers || [];
-    $('#servers-count').textContent = servers.length + ' servidor' + (servers.length === 1 ? '' : 'es');
+    $('#servers-count').textContent = servers.length + ' server' + (servers.length === 1 ? '' : 's');
     var tbody = $('#servers-table tbody');
     if (tbody) {
       if (!servers.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="empty-row">El bot todavía no ve ningún servidor.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="empty-row">The bot does not see any servers yet.</td></tr>';
       } else {
         tbody.innerHTML = servers.map(function (server) {
           return '<tr><td>' + esc(server.name) + '<br><span class="mono-cell">' + esc(server.id) + '</span></td>' +
@@ -775,16 +920,16 @@
     var botInfo = $('#bot-info');
     if (botInfo) {
       var rows = [
-        ['Nombre', '@' + esc(bot.handle || '—') + ' · ' + esc(bot.name || '—')],
+        ['Name', '@' + esc(bot.handle || '—') + ' · ' + esc(bot.name || '—')],
         ['Bot ID', '<span class="mono-cell">' + esc(bot.id || '—') + '</span>'],
         ['App ID', '<span class="mono-cell">' + esc(bot.app_id || '—') + '</span>'],
         ['API', '<span class="mono-cell">' + esc(bot.base_url || '—') + '</span>'],
-        ['Gateway', online ? '<span class="badge badge--ok">CONECTADO</span>' : '<span class="badge badge--warn">DESCONECTADO</span>'],
-        ['Reconexiones', formatNumber(gateway.reconnects || 0)],
-        ['Invitación', '<a href="' + esc(bot.invite_url || '#') + '" target="_blank" rel="noopener">Abrir enlace ↗</a>'],
-        ['Soporte', '<a href="' + esc(bot.support_url || '#') + '" target="_blank" rel="noopener">Abrir enlace ↗</a>'],
-        ['Web pública', '<a href="' + esc(bot.public_url || '/') + '" target="_blank" rel="noopener">' + esc(bot.public_url || '/') + ' ↗</a>'],
-        ['Sesiones activas', formatNumber(auth.sessions_active || 0)]
+        ['Gateway', online ? '<span class="badge badge--ok">CONNECTED</span>' : '<span class="badge badge--warn">DISCONNECTED</span>'],
+        ['Reconnects', formatNumber(gateway.reconnects || 0)],
+        ['Invite', '<a href="' + esc(bot.invite_url || '#') + '" target="_blank" rel="noopener">Open link ↗</a>'],
+        ['Support', '<a href="' + esc(bot.support_url || '#') + '" target="_blank" rel="noopener">Open link ↗</a>'],
+        ['Public site', '<a href="' + esc(bot.public_url || '/') + '" target="_blank" rel="noopener">' + esc(bot.public_url || '/') + ' ↗</a>'],
+        ['Active sessions', formatNumber(auth.sessions_active || 0)]
       ];
       botInfo.innerHTML = rows.map(function (row) {
         return '<dt>' + row[0] + '</dt><dd>' + row[1] + '</dd>';
@@ -796,7 +941,7 @@
     var topWrap = $('#top-commands-admin');
     if (topWrap) {
       if (!top.length) {
-        topWrap.innerHTML = '<div class="editor-empty">Todavía no hay comandos registrados en el contador.</div>';
+        topWrap.innerHTML = '<div class="editor-empty">No commands recorded in the counter yet.</div>';
       } else {
         var max = Math.max.apply(null, top.map(function (item) { return Number(item.count) || 0; })) || 1;
         topWrap.innerHTML = top.map(function (item, i) {
@@ -814,7 +959,7 @@
     var recentWrap = $('#recent-audit');
     if (recentWrap) {
       if (!recent.length) {
-        recentWrap.innerHTML = '<div class="editor-empty">Sin actividad registrada todavía.</div>';
+        recentWrap.innerHTML = '<div class="editor-empty">No activity recorded yet.</div>';
       } else {
         recentWrap.innerHTML = recent.slice(0, 6).map(function (entry) {
           return '<div class="audit-mini__row"><strong>' + esc(entry.action) + '</strong><time>' + esc(formatTime(entry.created_at)) + '</time><small>' + esc(entry.detail) + ' · ' + esc(entry.actor) + '</small></div>';
@@ -827,14 +972,96 @@
     var botName = $('#sidebar-bot-name');
     if (botName) botName.textContent = bot.handle ? ('@' + bot.handle.toUpperCase()) : 'ALL IN ONE';
     var botStatus = $('#sidebar-bot-status');
-    if (botStatus) botStatus.textContent = online ? ('Conectado · ' + (s.servers || 0) + ' servidor' + ((s.servers || 0) === 1 ? '' : 'es')) : 'Desconectado del gateway';
+    if (botStatus) botStatus.textContent = online ? ('Connected · ' + (s.servers || 0) + ' server' + ((s.servers || 0) === 1 ? '' : 's')) : 'Disconnected from gateway';
+  }
+
+  function serverIconMarkup(server) {
+    var initial = String(server.name || '?').trim().charAt(0).toUpperCase() || '?';
+    var url = String(server.icon_url || '').trim();
+    if (/^https?:\/\//i.test(url)) {
+      return '<span class="server-icon avatar--image" style="background-image:url(\'' + esc(url).replace(/'/g, '%27') + '\')" aria-hidden="true">' + esc(initial) + '</span>';
+    }
+    return '<span class="server-icon" aria-hidden="true">' + esc(initial) + '</span>';
+  }
+
+  function renderServers() {
+    var data = serversData || {};
+    var botServers = data.bot_servers || [];
+    var userServers = data.user_servers || [];
+    var linkedUser = data.matador || matador;
+    var summary = $('#servers-summary');
+    if (summary) {
+      var cards = [
+        { label: 'BOT SERVERS', value: formatNumber(botServers.length), note: 'visible through the gateway' },
+        { label: 'YOUR SERVERS', value: linkedUser ? formatNumber(userServers.length) : '—', note: linkedUser ? 'connected with Matador' : 'sign in with Matador' },
+        { label: 'SHARED', value: linkedUser ? formatNumber(data.shared_count || 0) : '—', note: 'servers with All In One' }
+      ];
+      summary.innerHTML = cards.map(function (card) {
+        return '<article class="server-summary__card"><span class="server-summary__value">' + esc(card.value) + '</span><span class="server-summary__label mono">' + esc(card.label) + '</span><span class="server-summary__note">' + esc(card.note) + '</span></article>';
+      }).join('');
+    }
+    var loginBtn = $('#servers-login');
+    if (loginBtn) loginBtn.hidden = !!linkedUser;
+
+    var botWrap = $('#bot-servers-list');
+    var botCount = $('#bot-servers-count');
+    if (botCount) botCount.textContent = botServers.length + ' server' + (botServers.length === 1 ? '' : 's');
+    if (botWrap) {
+      if (!botServers.length) {
+        botWrap.innerHTML = '<div class="editor-empty">The bot is not visible in any server yet.</div>';
+      } else {
+        botWrap.innerHTML = botServers.map(function (server) {
+          return '<article class="server-card">' +
+            '<div class="server-card__head">' + serverIconMarkup(server) +
+              '<div class="server-card__name"><strong>' + esc(server.name || 'Unnamed server') + '</strong><span class="mono">' + esc(server.id || '') + '</span></div>' +
+              '<span class="badge badge--ok">BOT ACTIVE</span>' +
+            '</div>' +
+            (server.about ? '<p class="server-card__about">' + esc(server.about) + '</p>' : '') +
+            '<div class="server-card__stats">' +
+              '<span><strong>' + formatNumber(server.members || 0) + '</strong><small>MEMBERS</small></span>' +
+              '<span><strong>' + formatNumber(server.channels || 0) + '</strong><small>CHANNELS</small></span>' +
+              '<span><strong>' + formatNumber(server.roles || 0) + '</strong><small>ROLES</small></span>' +
+            '</div>' +
+          '</article>';
+        }).join('');
+      }
+    }
+
+    var userWrap = $('#user-servers-list');
+    var userCount = $('#user-servers-count');
+    if (userCount) userCount.textContent = linkedUser ? (userServers.length + ' server' + (userServers.length === 1 ? '' : 's')) : 'not linked';
+    if (userWrap) {
+      if (!linkedUser) {
+        userWrap.innerHTML = '<div class="editor-empty">Sign in with Matador to compare your servers with the bot and invite it where it is missing.</div>' +
+          '<a class="btn btn--gold btn--sm" href="/api/auth/matador/start"><span>CONTINUE WITH MATADOR</span><i>→</i></a>';
+      } else if (!userServers.length) {
+        userWrap.innerHTML = '<div class="editor-empty">Matador returned no servers for this account.</div>';
+      } else {
+        userWrap.innerHTML = userServers.map(function (server) {
+          var badges = '';
+          if (server.owner) badges += '<span class="badge badge--gold">OWNER</span>';
+          else if (server.is_admin) badges += '<span class="badge">ADMIN</span>';
+          if (server.bot_present) badges += '<span class="badge badge--ok">BOT ACTIVE</span>';
+          var action = server.bot_present
+            ? '<span class="server-card__state mono">All In One is here</span>'
+            : '<a class="btn btn--gold btn--sm" href="' + esc(server.invite_url || '#') + '" target="_blank" rel="noopener"><span>ADD BOT</span><i>↗</i></a>';
+          return '<article class="server-card">' +
+            '<div class="server-card__head">' + serverIconMarkup(server) +
+              '<div class="server-card__name"><strong>' + esc(server.name || 'Unnamed server') + '</strong><span class="mono">' + esc(server.id || '') + '</span></div>' +
+              '<div class="server-card__badges">' + badges + '</div>' +
+            '</div>' +
+            '<div class="server-card__foot">' + action + '</div>' +
+          '</article>';
+        }).join('');
+      }
+    }
   }
 
   function renderAudit() {
     var tbody = $('#audit-list');
     if (!tbody) return;
     if (!auditEntries.length) {
-      tbody.innerHTML = '<tr><td colspan="4" class="empty-row">Sin eventos de auditoría.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-row">No audit events.</td></tr>';
       return;
     }
     tbody.innerHTML = auditEntries.map(function (entry) {
@@ -856,18 +1083,24 @@
     var auth = overview.auth || {};
     var bot = overview.bot || {};
     var modeLabel = auth.password_mode === 'stored'
-      ? 'Contraseña guardada en la base de datos (hash + sal)'
+      ? 'Password stored in database (hash + salt)'
       : auth.password_mode === 'env'
-        ? 'Variable de entorno DASHBOARD_PASSWORD'
-        : 'Sin configurar';
+        ? 'DASHBOARD_PASSWORD environment variable'
+        : 'Not configured';
+    var linkedUser = auth.matador || matador;
     var rows = [
-      ['Modo de acceso', esc(modeLabel)],
-      ['Sesiones activas', formatNumber(auth.sessions_active || 0)],
-      ['Duración de sesión', formatDuration(auth.session_ttl_seconds || 0)],
-      ['Versión', 'v' + esc(bot.version || '—')],
-      ['Web pública', esc(bot.public_url || '—')],
-      ['Puerto', '28571']
+      ['Access mode', esc(modeLabel)],
+      ['Access role', role === 'admin' ? 'Administrator' : 'Viewer'],
+      ['Matador account', linkedUser ? '@' + esc(linkedUser.username || linkedUser.name || '—') : 'Not linked'],
+      ['Active sessions', formatNumber(auth.sessions_active || 0)],
+      ['Session duration', formatDuration(auth.session_ttl_seconds || 0)],
+      ['Version', 'v' + esc(bot.version || '—')],
+      ['Public site', esc(bot.public_url || '—')],
+      ['Port', '28571']
     ];
+    if (authStatus && authStatus.matador_redirect_uri) {
+      rows.push(['OAuth redirect URI', '<span class="mono-cell">' + esc(authStatus.matador_redirect_uri) + '</span>']);
+    }
     wrap.innerHTML = rows.map(function (row) { return '<dt>' + row[0] + '</dt><dd>' + row[1] + '</dd>'; }).join('');
   }
 
@@ -884,7 +1117,7 @@
 
   async function resetSection(section) {
     if (!config) return;
-    if (!window.confirm('¿Restablecer esta sección a los valores por defecto? Los cambios se aplicarán al guardar.')) return;
+    if (!window.confirm('Reset this section to defaults? Changes apply when you save.')) return;
     try {
       if (!defaults) defaults = await api('/api/admin/defaults');
       if (!(section in defaults)) return;
@@ -895,9 +1128,9 @@
       renderCommandsList();
       renderAppearancePreview();
       renderSupportLinks();
-      toast('Sección restablecida. Recuerda guardar los cambios.', 'ok');
+      toast('Section reset. Remember to save your changes.', 'ok');
     } catch (err) {
-      if (err.status !== 401) toast(err.message || 'No se pudieron cargar los valores por defecto.', 'error');
+      if (err.status !== 401) toast(err.message || 'Could not load defaults.', 'error');
     }
   }
 
@@ -911,17 +1144,17 @@
     var errorEl = $('#pw-error');
     function fail(message) { errorEl.textContent = message; errorEl.hidden = false; }
     errorEl.hidden = true;
-    if (!current || !next) { fail('Completa todos los campos.'); return; }
-    if (next.length < 8) { fail('La nueva contraseña debe tener al menos 8 caracteres.'); return; }
-    if (next !== confirm) { fail('Las nuevas contraseñas no coinciden.'); return; }
+    if (!current || !next) { fail('Fill in every field.'); return; }
+    if (next.length < 8) { fail('The new password must be at least 8 characters.'); return; }
+    if (next !== confirm) { fail('New passwords do not match.'); return; }
     setBusy('#pw-submit', true);
     try {
       await api('/api/admin/password', { method: 'POST', body: JSON.stringify({ current_password: current, new_password: next }) });
       $('#password-form').reset();
-      toast('Contraseña actualizada. Las demás sesiones se han cerrado.', 'ok');
+      toast('Password updated. Other sessions have been signed out.', 'ok');
       await refreshOverview();
     } catch (err) {
-      if (err.status !== 401) fail(err.message || 'No se pudo actualizar la contraseña.');
+      if (err.status !== 401) fail(err.message || 'Could not update the password.');
     } finally {
       setBusy('#pw-submit', false);
     }
@@ -938,8 +1171,8 @@
         var input = $('#auth-password');
         var show = input.type === 'password';
         input.type = show ? 'text' : 'password';
-        toggle.textContent = show ? 'OCULTAR' : 'VER';
-        toggle.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        toggle.textContent = show ? 'HIDE' : 'SHOW';
+        toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
       });
     }
 
@@ -1030,7 +1263,16 @@
     if (overviewInvite) {
       overviewInvite.addEventListener('click', function () {
         var url = overview && overview.bot && overview.bot.invite_url;
-        if (url) copyText(url, 'invitación del bot');
+        if (url) copyText(url, 'bot invite');
+      });
+    }
+    var serversRefresh = $('#servers-refresh');
+    if (serversRefresh) {
+      serversRefresh.addEventListener('click', async function () {
+        setBusy('#servers-refresh', true);
+        await loadServers();
+        setBusy('#servers-refresh', false);
+        toast('Servers refreshed.', 'ok');
       });
     }
 
@@ -1050,7 +1292,7 @@
     if (disableAll) {
       disableAll.addEventListener('click', function () {
         if (!config) return;
-        if (!window.confirm('¿Desactivar todos los comandos? Podrás reactivarlos antes de guardar.')) return;
+        if (!window.confirm('Disable all commands? You can re-enable them before saving.')) return;
         ensureCommandsConfig();
         config.commands.disabled = (allCommands || []).map(function (cmd) { return cmd.name; });
         renderCommandsList();
@@ -1062,14 +1304,14 @@
     if (copySupport) {
       copySupport.addEventListener('click', function () {
         var text = $('#support-url-readonly').textContent;
-        if (text && text !== '—') copyText(text, 'URL de soporte');
+        if (text && text !== '—') copyText(text, 'support URL');
       });
     }
     var copyInvite = $('#copy-invite-url');
     if (copyInvite) {
       copyInvite.addEventListener('click', function () {
         var text = $('#invite-url-readonly').textContent;
-        if (text && text !== '—') copyText(text, 'invitación del bot');
+        if (text && text !== '—') copyText(text, 'bot invite');
       });
     }
 
