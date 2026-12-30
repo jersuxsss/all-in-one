@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-30
+
+### Added
+
+- Official production domain: **https://jersuxstudios.podu.dev** (dashboard at `/dashboard`, Matador OAuth callback `https://jersuxstudios.podu.dev/api/auth/matador/callback`).
+- Custom 1200×630 Signal Deck embed banner served at `/assets/og.png`, with Open Graph and Twitter card metadata, canonical URL and dynamic embed metadata from the dashboard configuration.
+- README banner and website/dashboard links updated for the new domain.
+
+### Changed
+
+- Default `bot.public_url`, Matador OAuth redirect URI and bot embeds (`/help`, `/about`, `/support`) now point to `https://jersuxstudios.podu.dev`.
+- Dashboard auth kicker and security info show the Signal Deck branding and current host instead of the internal port.
+- `.env.example` documents the production OAuth callback URL.
+
+### Fixed
+
+- Matador sign-in now sends the redirect URI registered in the Matador developer portal (`https://jersuxstudios.podu.dev/api/auth/matador/callback`), fixing login failures caused by the old `http://nl-ams01.altare.global:28571` callback.
+- Bumped version to `0.4.3`.
+
 ## [0.4.2] - 2026-12-30
 
 ### Fixed

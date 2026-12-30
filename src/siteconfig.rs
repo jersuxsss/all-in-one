@@ -828,7 +828,7 @@ impl Default for Content {
     fn default() -> Self {
         Self {
             notice_enabled: true,
-            notice_text: "Version v0.4.2 is live: a fresh Signal Deck design and Matador sign-in are here.".into(),
+            notice_text: "Version v0.4.3 is live at jersuxstudios.podu.dev — fresh Signal Deck design and Matador sign-in.".into(),
             notice_link_label: "READ THE LOG".into(),
             notice_link_href: "#changelog".into(),
             manifesto_index: "01".into(),
@@ -989,6 +989,16 @@ impl Default for Content {
             changelog_title: "Every release leaves a *mark.*".into(),
             changelog_desc: "A quick look at what changed lately. Full history lives on GitHub.".into(),
             changelog: vec![
+                ChangelogItem {
+                    version: "v0.4.3".into(),
+                    date: "2026-12-30".into(),
+                    title: "Official domain and rich link embeds".into(),
+                    items: vec![
+                        "All In One now lives at jersuxstudios.podu.dev with the dashboard at /dashboard.".into(),
+                        "New 1200×630 Signal Deck embed banner, Open Graph and Twitter cards, and canonical URLs.".into(),
+                        "Matador OAuth redirect URI and bot embeds use the new public domain.".into(),
+                    ],
+                },
                 ChangelogItem {
                     version: "v0.4.2".into(),
                     date: "2026-12-30".into(),
@@ -1154,7 +1164,7 @@ impl Default for BotSettings {
             support_role_id: "130819197302210560".into(),
             support_invite: String::new(),
             github_url: "https://github.com/jersuxsss/all-in-one".into(),
-            public_url: "http://nl-ams01.altare.global:28571".into(),
+            public_url: "https://jersuxstudios.podu.dev".into(),
             support_button_enabled: true,
             tickets_enabled: true,
             feedback_enabled: true,
@@ -1376,6 +1386,13 @@ mod tests {
         config.bot.ticket_prefix = "   ".into();
         config.validate().unwrap();
         assert_eq!(config.bot.ticket_prefix, "ticket-");
+    }
+
+    #[test]
+    fn defaults_use_official_domain() {
+        let config = SiteConfig::default();
+        assert_eq!(config.bot.public_url, "https://jersuxstudios.podu.dev");
+        assert!(config.site.meta_title.contains("One bot"));
     }
 
     #[test]

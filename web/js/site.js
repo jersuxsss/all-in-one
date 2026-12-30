@@ -351,14 +351,37 @@
 
   /* ---------- Apply data ---------- */
 
+  function setMeta(attr, key, value) {
+    if (!value) return;
+    var el = document.querySelector('meta[' + attr + '="' + key + '"]');
+    if (el) el.setAttribute('content', value);
+  }
+
+  function updateMeta(site, bot) {
+    var base = String((bot && bot.public_url) || '').trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(base)) base = window.location.origin;
+    var title = site.meta_title || document.title;
+    var desc = site.meta_description || '';
+    var image = base + '/assets/og.png';
+    setMeta('name', 'description', desc);
+    setMeta('property', 'og:title', title);
+    setMeta('property', 'og:description', desc);
+    setMeta('property', 'og:url', base + '/');
+    setMeta('property', 'og:image', image);
+    setMeta('name', 'twitter:title', title);
+    setMeta('name', 'twitter:description', desc);
+    setMeta('name', 'twitter:image', image);
+    var canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.setAttribute('href', base + '/');
+  }
+
   function applyTexts(data) {
     var site = data.site || {};
     var content = data.content || {};
     var bot = data.bot || {};
 
     if (site.meta_title) document.title = site.meta_title;
-    var metaDesc = $('meta[name="description"]');
-    if (metaDesc && site.meta_description) metaDesc.setAttribute('content', site.meta_description);
+    updateMeta(site, bot);
 
     setText('brand-mark', site.brand_mark);
     setText('brand-sub', site.brand_sub);

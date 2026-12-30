@@ -29,6 +29,7 @@ const FONT_HAND: &[u8] = include_bytes!("../web/assets/fonts/la-belle-aurore.wof
 const FONT_BODY: &[u8] = include_bytes!("../web/assets/fonts/space-grotesk.woff2");
 const FONT_MONO: &[u8] = include_bytes!("../web/assets/fonts/jetbrains-mono.woff2");
 const LOGO_PNG: &[u8] = include_bytes!("../assets/logo.png");
+const OG_PNG: &[u8] = include_bytes!("../assets/og.png");
 const FAVICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#060b14"/><circle cx="32" cy="32" r="18" fill="none" stroke="#c6f36b" stroke-width="2" stroke-dasharray="3 6"/><path d="M23 41 L32 20 L41 41 M27 34 H37" fill="none" stroke="#c6f36b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="51" cy="14" r="4" fill="#ff6b57"/></svg>"##;
 
 const SESSION_TTL_SECONDS: i64 = 7 * 86_400;
@@ -155,6 +156,7 @@ fn router(state: WebState) -> Router {
         .route("/js/site.js", get(site_js))
         .route("/js/dashboard.js", get(dashboard_js))
         .route("/assets/logo.png", get(logo_png))
+        .route("/assets/og.png", get(og_png))
         .route("/assets/fonts/academic-lvemc.woff2", get(font_academic))
         .route("/assets/fonts/la-belle-aurore.woff2", get(font_hand))
         .route("/assets/fonts/space-grotesk.woff2", get(font_body))
@@ -259,6 +261,10 @@ async fn dashboard_js() -> Response {
 
 async fn logo_png() -> Response {
     static_response("image/png", "public, max-age=86400", LOGO_PNG)
+}
+
+async fn og_png() -> Response {
+    static_response("image/png", "public, max-age=86400", OG_PNG)
 }
 
 async fn font_academic() -> Response {
@@ -1777,5 +1783,15 @@ mod tests {
         assert_eq!(servers[0].permissions, "8");
         assert_eq!(servers[1].id, "2");
         assert_eq!(servers[1].permissions, "0");
+    }
+
+    #[test]
+    fn index_html_ships_production_embeds_and_banner() {
+        assert!(INDEX_HTML.contains("https://jersuxstudios.podu.dev/"));
+        assert!(INDEX_HTML.contains("https://jersuxstudios.podu.dev/assets/og.png"));
+        assert!(INDEX_HTML.contains("twitter:card"));
+        assert!(INDEX_HTML.contains("rel=\"canonical\""));
+        assert!(!INDEX_HTML.to_ascii_lowercase().contains("announce"));
+        assert!(OG_PNG.starts_with(&[0x89, b'P', b'N', b'G']));
     }
 }

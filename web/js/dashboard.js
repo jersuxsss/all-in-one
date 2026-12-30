@@ -1096,7 +1096,7 @@
       ['Session duration', formatDuration(auth.session_ttl_seconds || 0)],
       ['Version', 'v' + esc(bot.version || '—')],
       ['Public site', esc(bot.public_url || '—')],
-      ['Port', '28571']
+      ['Host', esc(window.location.host || '—')]
     ];
     if (authStatus && authStatus.matador_redirect_uri) {
       rows.push(['OAuth redirect URI', '<span class="mono-cell">' + esc(authStatus.matador_redirect_uri) + '</span>']);

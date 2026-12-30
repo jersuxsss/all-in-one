@@ -10,14 +10,19 @@
 </p>
 
 <p align="center">
+  <a href="https://jersuxstudios.podu.dev"><img src="assets/og.png" alt="All In One — Signal Deck" width="820"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/jersuxsss/all-in-one/actions/workflows/ci.yml"><img src="https://github.com/jersuxsss/all-in-one/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/jersuxsss/all-in-one/releases/latest"><img src="https://img.shields.io/github/v/release/jersuxsss/all-in-one?color=ff69b4" alt="Latest release"></a>
   <a href="https://matador.chat/servers/invites/q3qVMxRzyG"><img src="https://img.shields.io/badge/Matador-Support%20server-fc2673.svg" alt="Support server"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/rust-1.94%2B-orange.svg?logo=rust&logoColor=white" alt="Rust 1.94+">
   <img src="https://img.shields.io/badge/commands-71-ff69b4.svg" alt="71 commands">
-  <img src="https://img.shields.io/badge/tests-80%20passing-brightgreen.svg" alt="80 tests passing">
-  <img src="https://img.shields.io/badge/website%20%26%20dashboard-port%2028571-d9a441.svg" alt="Website and dashboard on port 28571">
+  <img src="https://img.shields.io/badge/tests-88%20passing-brightgreen.svg" alt="88 tests passing">
+  <a href="https://jersuxstudios.podu.dev"><img src="https://img.shields.io/badge/website-jersuxstudios.podu.dev-c6f36b.svg" alt="Website"></a>
+  <a href="https://jersuxstudios.podu.dev/dashboard"><img src="https://img.shields.io/badge/dashboard-Command%20Deck-48e5d5.svg" alt="Dashboard"></a>
 </p>
 
 ---
@@ -112,9 +117,9 @@ All In One is a polished, self-hosted bot for [Matador](https://matador.chat), w
 
 ## Website and dashboard
 
-All In One ships with an English-only public website and a private, fully configurable dashboard served by the same binary on **port 28571** (production: [nl-ams01.altare.global:28571](http://nl-ams01.altare.global:28571)).
+All In One ships with an English-only public website and a private, fully configurable dashboard served by the same binary on **port 28571**. Production runs at **[jersuxstudios.podu.dev](https://jersuxstudios.podu.dev)** with the dashboard at **[jersuxstudios.podu.dev/dashboard](https://jersuxstudios.podu.dev/dashboard)** (self-hosted default: `http://<host>:28571`).
 
-- **Public site** — `/` — the dark «Signal Deck» design with custom inline SVG illustrations (orbital core, server graph, support beacon and CTA target), a working custom cursor, hero, live stats, searchable command deck, features, Matador sign-in section, support, FAQ, changelog and call to action. Its colors, copy, sections, lists, notice bar, ticker and links are all editable from the dashboard and update live without rebuilding.
+- **Public site** — `/` — the dark «Signal Deck» design with custom inline SVG illustrations (orbital core, server graph, support beacon and CTA target), a working custom cursor, hero, live stats, searchable command deck, features, Matador sign-in section, support, FAQ, changelog and call to action. Its colors, copy, sections, lists, notice bar, ticker and links are all editable from the dashboard and update live without rebuilding. Link previews use Open Graph and Twitter cards with a custom 1200×630 banner served at `/assets/og.png`.
 - **Dashboard** — `/dashboard` — sign in with **Matador OAuth2** (Authorization Code + PKCE) or with the admin password (first-run setup on `/dashboard`, stored as a salted hash in SQLite). Manage:
   - **Overview**: live stats, bot/gateway status, top commands and recent audit activity.
   - **Servers**: every server the bot can see, the servers your Matador account belongs to, which ones already have the bot and one-click invite links for the rest.
@@ -126,7 +131,7 @@ All In One ships with an English-only public website and a private, fully config
   - **Security**: change password, inspect session state and sign out.
   - **Audit log**: every login, config change, sync and password change is recorded.
 - **Matador roles**: Matador users can view the overview and their servers. Admins — the support server owner/admin, an admin of a server the bot is in, the first Matador admin to claim access, or a password session — can edit configuration; other Matador accounts are read-only viewers.
-- **Matador OAuth setup**: register `<public_url>/api/auth/matador/callback` as an OAuth2 redirect URI in the Matador developer portal and set `MATADOR_CLIENT_SECRET` (and optionally `MATADOR_REDIRECT_URI`) in `.env`. The default callback is `http://nl-ams01.altare.global:28571/api/auth/matador/callback` on production.
+- **Matador OAuth setup**: register `<public_url>/api/auth/matador/callback` as an OAuth2 redirect URI in the Matador developer portal and set `MATADOR_CLIENT_SECRET` (and optionally `MATADOR_REDIRECT_URI`) in `.env`. Production uses `https://jersuxstudios.podu.dev/api/auth/matador/callback`; the bot embeds (`/help`, `/about`, `/support`) and website links use the configured `bot.public_url`.
 - **Live bot integration**: maintenance mode, disabled commands, command descriptions, support button, ticket toggles, ticket prefix/copy and support links all take effect without restarting the bot. Support invite URLs are refreshed when the support configuration changes.
 - **Local preview**: `cargo run -- --web-only` serves the website and dashboard without connecting the gateway or registering commands, using `data/` for its database. Set `DASHBOARD_PORT` to choose another port.
 
@@ -153,7 +158,7 @@ docker run -d --name all-in-one --env-file .env -p 28571:28571 -v all-in-one-dat
 sudo ufw allow 28571/tcp
 ```
 
-On first visit open `http://<host>:28571/dashboard`, create the admin password and save the configuration. The public site is at `http://<host>:28571/`.
+On first visit open `http://<host>:28571/dashboard`, create the admin password and save the configuration. The public site is at `http://<host>:28571/`. Production uses `https://jersuxstudios.podu.dev/` and `https://jersuxstudios.podu.dev/dashboard` behind the reverse proxy.
 
 > **Altare sandboxes:** Altare only forwards ports listed in the sandbox's **Network** section. Add an allocation for the port you listen on (the default is `28571`); if Altare assigns a different port, set `DASHBOARD_PORT` to that number in the process environment or `.env` and restart the bot.
 
@@ -300,6 +305,8 @@ Edit `.env`:
 MATADOR_URL=https://matador.chat
 MATADOR_TOKEN=mb_your_bot_token
 MATADOR_CLIENT_ID=your_app_id
+MATADOR_CLIENT_SECRET=ms_your_client_secret
+MATADOR_REDIRECT_URI=https://jersuxstudios.podu.dev/api/auth/matador/callback
 ```
 
 Then run the bot:
@@ -335,7 +342,7 @@ https://matador.chat/authorize?client_id=<your_app_id>&scope=bot+commands&permis
 | `MATADOR_URL` | no | Base URL, defaults to `https://matador.chat`. |
 | `MATADOR_CLIENT_ID` | no | App id. If omitted, it is read from `GET /api/v1/bot`. |
 | `MATADOR_CLIENT_SECRET` | no | OAuth2 client secret used by dashboard Matador sign-in. |
-| `MATADOR_REDIRECT_URI` | no | OAuth2 callback URL; defaults to `<public_url>/api/auth/matador/callback`. |
+| `MATADOR_REDIRECT_URI` | no | OAuth2 callback URL; defaults to `<public_url>/api/auth/matador/callback` (production: `https://jersuxstudios.podu.dev/api/auth/matador/callback`). |
 | `MATADOR_SHARD` | no | Shard spec for large bots, e.g. `0,4` (appended as `?shard=0,4`). |
 | `MATADOR_DATA_DIR` | no | Where `allinone.db` and debug logs live. Defaults to `data`. |
 | `MATADOR_DEBUG_EVENTS` | no | Set to `1` to append raw `INTERACTION` events to `data/events.jsonl`. |
@@ -437,7 +444,8 @@ The image builds the release binary in a Rust stage and ships it on `debian:book
 ├── assets/
 │   ├── fonts/                 # Bundled Noto Sans fonts (OFL)
 │   ├── screenshots/           # Sample generated images used in this README
-│   └── logo.png               # All In One logo (1024×1024 RGBA)
+│   ├── logo.png               # All In One logo (1024×1024 RGBA)
+│   └── og.png                 # Signal Deck social embed banner (1200×630)
 ├── src/
 │   ├── main.rs                # Startup: config, auth, SQLite, command registration, gateway + scheduler
 │   ├── config.rs              # Environment configuration and WebSocket URL builder
@@ -569,6 +577,7 @@ ctx.bot.db                          // SQLite access
 `src/image.rs` is a small self-contained drawing toolkit on top of `image` and `imageproc`: vertical gradients, radial glows, rounded rectangles, circles, rings, hearts, sparkles and antialiased text using the bundled Noto Sans fonts (`assets/fonts/`). Emoji are stripped from rendered text because the bundled fonts do not include color glyphs.
 
 - `assets/logo.png` — the All In One logo (1024×1024 RGBA), drawn by the same code.
+- `assets/og.png` — the 1200×630 Signal Deck banner used for Open Graph, Twitter cards and the README header.
 - Renderers: `render_profile_card`, `render_qr`, `render_quote`, `render_leaderboard`, `render_ship`, `render_color`, `render_wanted` and `render_achievement`.
 - Regenerate the logo with `cargo run -- --make-logo`.
 - Render sample images to `.scratch/samples/` with `cargo run -- --make-samples`.
